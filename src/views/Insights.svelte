@@ -21,6 +21,7 @@
         scopeOpen = $state(false),
         preview = $state(false),
         scrollArea = $state(),
+        composerInput = $state(),
         followBottom = $state(true),
         serial = 0,
         dead = false;
@@ -180,6 +181,12 @@
             error = 'sourceMissing';
         }
     }
+    $effect(() => {
+        question;
+        if (!composerInput) return;
+        composerInput.style.height = 'auto';
+        composerInput.style.height = Math.min(composerInput.scrollHeight, 160) + 'px';
+    });
     function trackScroll() {
         followBottom = scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight < 48;
     }
@@ -256,7 +263,7 @@
                         ? t('scopeSingle')
                         : shownScope.tag
                           ? '#' + shownScope.tag
-                          : t('scopeAll')} · {scope.start || t('unlimited')} — {shownScope.end || t('unlimited')}
+                          : t('scopeAll')} · {shownScope.start || t('unlimited')} — {shownScope.end || t('unlimited')}
                 </p>
                 {#if !memoId && !conversation}<Button
                         label={t('adjustScope')}
@@ -348,10 +355,13 @@
                 generate();
             }}
         >
-            <label for={inputId}>{t(conversation ? 'insightFollowUp' : 'insightQuestion')}</label>
+            <label class="qm-insight-input-label" for={inputId}
+                >{t(conversation ? 'insightFollowUp' : 'insightQuestion')}</label
+            >
             <textarea
                 id={inputId}
-                rows="2"
+                bind:this={composerInput}
+                rows="1"
                 bind:value={question}
                 placeholder={t(conversation ? 'insightFollowUpPlaceholder' : 'question_' + viewId)}
                 onkeydown={keydown}
@@ -431,10 +441,9 @@
         overscroll-behavior: contain;
     }
     .qm-insight-section {
-        background: var(--qm-surface);
-        border-radius: 12px;
-        padding: 12px 16px;
-        margin: 12px 0;
+        padding: 8px 16px;
+        margin: 4px 0;
+        border-bottom: 1px solid var(--qm-border);
     }
     .qm-insight-scope {
         display: flex;
@@ -485,15 +494,27 @@
         overflow: hidden;
         line-height: 24px;
     }
+    .qm-insight-messages {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        padding: 16px;
+    }
     .qm-insight-message {
-        padding: 8px 16px 16px;
-        margin: 12px 0;
+        box-sizing: border-box;
+        align-self: flex-start;
+        min-width: 0;
+        width: fit-content;
+        max-width: 90%;
+        padding: 8px 16px 12px;
+        margin: 0;
         background: var(--qm-surface);
         border-radius: 12px;
     }
     .qm-insight-user {
-        background: var(--qm-fill);
-        margin-left: 24px;
+        align-self: flex-end;
+        background: var(--qm-brand-tint);
+        max-width: 85%;
     }
     .qm-insight-text {
         white-space: pre-wrap;
@@ -521,6 +542,7 @@
     .qm-insight-actions {
         display: flex;
         gap: 12px;
+        flex-wrap: wrap;
         padding: 0 16px 12px;
     }
     .qm-insight-error {
@@ -533,24 +555,60 @@
         border-top: 1px solid var(--qm-border);
         padding: 12px 16px calc(var(--qm-composer-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px);
     }
-    .qm-insight-composer label {
-        font-size: 13px;
-        color: var(--qm-text-secondary);
+    .qm-insight-input-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
     .qm-insight-composer textarea {
         box-sizing: border-box;
         display: block;
         width: 100%;
-        margin: 8px 0;
-        padding: 8px;
-        border: 1px solid var(--qm-border);
+        margin: 0;
+        padding: 10px 8px;
+        border: 0;
         border-radius: 8px;
-        background: var(--qm-bg);
+        background: transparent;
         color: var(--qm-text);
         font: inherit;
         line-height: 24px;
-        resize: vertical;
+        resize: none;
+        min-height: 44px;
         max-height: 160px;
+    }
+    .qm-insight-composer textarea:focus-visible {
+        outline: 2px solid var(--qm-brand);
+        outline-offset: -2px;
+    }
+    :global(.qm-root[data-layout='desktop']) .qm-insight-composer textarea {
+        min-height: 88px;
+    }
+    :global(.qm-root:not([data-layout='desktop'])) .qm-insight-composer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 8px;
+        padding: 8px 12px calc(var(--qm-composer-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px);
+    }
+    :global(.qm-root:not([data-layout='desktop'])) .qm-insight-composer textarea {
+        flex: 1;
+        width: 0;
+        min-width: 80px;
+        background: var(--qm-bg);
+        font-size: 16px;
+    }
+    :global(.qm-root:not([data-layout='desktop'])) .qm-insight-compose-actions {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0;
+    }
+    :global(.qm-root:not([data-layout='desktop'])) .qm-insight-compose-actions :global(button) {
+        min-width: 64px;
+        min-height: 44px;
     }
     .qm-insight-compose-actions {
         display: flex;

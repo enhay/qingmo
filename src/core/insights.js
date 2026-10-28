@@ -340,11 +340,20 @@ export class InsightService {
                     (await this.request('/api/filetree/getIDsByHPath', { notebook: snapshot.notebook, path })).length
                 )
                     path = base + '-' + ++index;
+                // 引用来自固定材料，不接受模型生成的原生引用或锚文本。
+                const sources = snapshot.items
+                    .map(item => {
+                        if (!/^\d{14}-[a-z0-9]{7}$/.test(item.id) || !/^\d{14}$/.test(item.created))
+                            throw fail('INSIGHT_UNKNOWN_SOURCE');
+                        const date = `${item.created.slice(0, 4)}-${item.created.slice(4, 6)}-${item.created.slice(6, 8)}`;
+                        return `- ((${item.id} "${date}"))`;
+                    })
+                    .join('\n');
                 const range = `范围：${snapshot.scope.tag ? '标签 ' + snapshot.scope.tag : '全部标签'}；${snapshot.dateStart} 至 ${snapshot.dateEnd}；实际使用 ${snapshot.sentCount} 条，未发送 ${snapshot.omittedCount} 条。`;
                 result.id = await this.request('/api/filetree/createDocWithMd', {
                     notebook: snapshot.notebook,
                     path,
-                    markdown: `# ${snapshot.view.title}\n\n${cleanInsight(range, ids)}\n\n开始时间：${result.created}\n\n${turn}`
+                    markdown: `# ${snapshot.view.title}\n\n${cleanInsight(range, ids)}\n\n开始时间：${result.created}\n\n## 本次使用的速记\n\n${sources}\n\n${turn}`
                 });
                 this.documentId = result.id;
             } else {

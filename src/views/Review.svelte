@@ -181,11 +181,9 @@
     <header class="qm-review-header">
         <Button label={t('back')} icon="close" onclick={onback} /><strong
             >{t(mode === 'views' ? 'review' : mode === 'daily' ? 'dailyReview' : 'randomWalk')}</strong
-        >{#if mode === 'views'}<Button
-                label={t('insightHistory')}
-                icon="history"
-                onclick={onhistory}
-            />{:else if mode === 'daily'}<Button label={t('reviewSettings')} onclick={onsettings} />{/if}
+        >{#if mode === 'views'}<Button label={t('insightHistory')} icon="history" onclick={onhistory}
+                ><span>{t('insightHistory')}</span></Button
+            >{:else if mode === 'daily'}<Button label={t('reviewSettings')} onclick={onsettings} />{/if}
     </header>
     {#if mode === 'views'}<div class="qm-view-hero">
             <div class="qm-view-mark" aria-hidden="true"></div>

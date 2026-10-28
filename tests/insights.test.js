@@ -203,3 +203,18 @@ test('服务商错误只暴露错误码，不输出含笔记的 SDK 默认日志
     assert.equal(calls.length, 1);
     assert.equal(writes.length, 0);
 });
+
+// 即使模型不附来源，材料仍应进入原生反链；后续改动保存模板不能丢掉这一关系。
+test('没有模型来源链接的回答仍保存全部材料的原生引用，追问不重复材料', async () => {
+    const { service, writes } = fixture({ response: () => streamResponse('可以继续讨论这次调整。') });
+    const otherId = '20261028091000-ccccccc';
+    await service.generate({ ...snapshot, items: [...snapshot.items, { ...snapshot.items[0], id: otherId }] });
+    const markdown = writes.find(write => write.path.endsWith('createDocWithMd')).body.markdown;
+    assert.deepEqual(
+        [...markdown.matchAll(/\(\((\d{14}-[a-z0-9]{7}) "/g)].map(match => match[1]),
+        [sourceId, otherId]
+    );
+    await service.send('继续');
+    const appended = writes.find(write => write.path.endsWith('appendBlock')).body.data;
+    assert.equal(appended.includes('((' + sourceId), false);
+});
