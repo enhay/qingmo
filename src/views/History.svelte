@@ -90,10 +90,8 @@
                     return;
                 }
                 if (
-                    current.external &&
-                    current.marker !== '1' &&
                     current.tags.includes(COLLECT_TAG) &&
-                    !composer.draftHasNativeTag(text) &&
+                    !composer.draftHasNativeTag(text, current.type) &&
                     !win.confirm(t('editRemovesTagConfirm'))
                 )
                     return;

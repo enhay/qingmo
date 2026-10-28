@@ -1,7 +1,7 @@
 <script>
     import { getContext, onMount, tick } from 'svelte';
     import { CONTEXT, safeURL } from './context.js';
-    import { parseMemoMarkdown, normalizeTags, DraftStore, COLLECT_TAG } from '../core/data.js';
+    import { parseMemoMarkdown, DraftStore, COLLECT_TAG } from '../core/data.js';
     import { historyPlainText } from '../core/history.js';
     import { startRecording, transcribeAudio, audioErrorCode } from '../core/transcription.js';
     import RichEditor from '../editor/RichEditor.svelte';
@@ -402,17 +402,8 @@
     export async function reloadMemo(id) {
         if (draftId === id) loadDraft(await repository.get(id));
     }
-    export function draftHasNativeTag(text) {
-        if (!renderMarkdown) return false;
-        const template = doc.createElement('template');
-        template.innerHTML = renderMarkdown(normalizeTags(text));
-        return [...template.content.querySelectorAll('[data-type~="tag"],em')].some(node => {
-            if (node.closest('code,pre')) return false;
-            const value = node.textContent.replace(/[\u200b\u2060]/g, '').trim();
-            return node.getAttribute('data-type')?.split(' ').includes('tag')
-                ? value.replace(/^#|#$/g, '') === COLLECT_TAG
-                : value === '#' + COLLECT_TAG + '#';
-        });
+    export function draftHasNativeTag(text, type = 's') {
+        return repository.hasCollectionTag(text, type);
     }
     async function submit() {
         if (busy || uploading || recording || pendingUpload || (!value.trim() && !images.length)) return;
@@ -421,10 +412,9 @@
             return;
         }
         if (
-            editingMemo?.external &&
-            editingMemo.marker !== '1' &&
+            editingMemo &&
             editingMemo.tags.includes(COLLECT_TAG) &&
-            !draftHasNativeTag(editor.value()) &&
+            !draftHasNativeTag(editor.value(), editingMemo.type) &&
             !win.confirm(t('editRemovesTagConfirm'))
         )
             return;

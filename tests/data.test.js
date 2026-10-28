@@ -179,32 +179,69 @@ test('统计按创建日聚合完整卡片集合，不因子块重复计算记�
             CREATE TABLE spans(block_id TEXT,type TEXT,content TEXT,markdown TEXT);
             INSERT INTO blocks VALUES
             ('a','doc','doc','s','20261001080000','重复容器'),
-            ('a1','a','doc','p','20261001080000','甲　乙'),
+            ('a1','a','doc','p','20261001080000','甲　乙 #轻墨#'),
             ('a2','a','doc','p','20261001080000','😀'),
-            ('b','doc','doc','p','20261001100000','丙'),
-            ('c','doc','doc','p','20261003080000','丁'),
-            ('d','doc','doc','p','20261101080000','戊');
-            INSERT INTO attributes VALUES ('a','custom-qingmo-memo','1'),('b','custom-qingmo-memo','1'),('c','custom-qingmo-memo','1'),('d','custom-qingmo-memo','1');`);
+            ('b','doc','doc','p','20261001100000','丙 #轻墨#'),
+            ('c','doc','doc','p','20261003080000','丁 #轻墨#'),
+            ('d','doc','doc','p','20261101080000','戊 #轻墨#');
+            INSERT INTO spans VALUES ('a1','tag','轻墨','#轻墨#'),('b','tag','轻墨','#轻墨#'),('c','tag','轻墨','#轻墨#'),('d','tag','轻墨','#轻墨#');`);
         const repository = new MemoRepository(async (path, body) => {
             if (path === '/api/sqlite/flushTransaction') return null;
             return db.prepare(body.stmt).all();
         });
         const month = await repository.periodStats({ year: 2026, month: 10 });
         assert.deepEqual(month.buckets, [
-            { date: '20261001', count: 2, words: 4 },
-            { date: '20261003', count: 1, words: 1 }
+            { date: '20261001', count: 2, words: 8 },
+            { date: '20261003', count: 1, words: 3 }
         ]);
         assert.equal(month.memoCount, 3);
-        assert.equal(month.wordCount, 5);
+        assert.equal(month.wordCount, 11);
         assert.equal(month.recordDays, 2);
         assert.equal(month.maxCount, 2);
-        assert.equal(month.maxWords, 4);
+        assert.equal(month.maxWords, 8);
         const year = await repository.periodStats({ year: 2026 });
         assert.deepEqual(year.buckets, [
-            { date: '202610', count: 3, words: 5 },
-            { date: '202611', count: 1, words: 1 }
+            { date: '202610', count: 3, words: 11 },
+            { date: '202611', count: 1, words: 3 }
         ]);
         assert.equal(year.recordDays, 3);
+    } finally {
+        db.close();
+    }
+});
+
+test('原生标签独立决定卡片边界，来源与每日文档属性不触发收录', async () => {
+    // Future collection-query changes must not revive attribute-only records or swallow tagged children.
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    try {
+        db.exec(`CREATE TABLE blocks(id TEXT,parent_id TEXT,root_id TEXT,type TEXT,created TEXT,content TEXT);
+            CREATE TABLE attributes(block_id TEXT,name TEXT,value TEXT);
+            CREATE TABLE spans(block_id TEXT,type TEXT,content TEXT,markdown TEXT);
+            INSERT INTO blocks VALUES
+            ('doc','','doc','d','20261001080000','每日文档'),
+            ('legacy','doc','doc','s','20261001080000','旧速记'),
+            ('nested','legacy','doc','b','20261001080000','引用'),
+            ('tagged','nested','doc','p','20261001080000','正文 #轻墨#'),
+            ('second','doc','doc','s','20261001090000','第二条'),
+            ('second-tag','second','doc','p','20261001090000','#轻墨#'),
+            ('topic','doc','doc','p','20261001100000','#轻墨/主题#'),
+            ('literal','doc','doc','c','20261001100000','#轻墨#'),
+            ('old','doc','doc','p','20261001100000','仅属性');
+            INSERT INTO attributes VALUES ('doc','custom-qingmo-day','20261001'),
+            ('legacy','custom-qingmo-memo','1'),('old','custom-qingmo-memo','1'),('old','custom-qingmo-added','1');
+            INSERT INTO spans VALUES ('tagged','tag','轻墨','#轻墨#'),
+            ('second-tag','tag','轻墨','#轻墨#'),('topic','tag','轻墨/主题','#轻墨/主题#');`);
+        const repository = new MemoRepository(async (path, body) => {
+            if (path === '/api/sqlite/flushTransaction') return null;
+            return db.prepare(body.stmt).all();
+        });
+        assert.deepEqual(await repository.allIds(), ['nested', 'second']);
+        assert.deepEqual((await repository.rangeIds({})).sort(), ['nested', 'second']);
+        db.exec("INSERT INTO spans VALUES ('doc','tag','轻墨','#轻墨#')");
+        assert.deepEqual(await repository.allIds(), ['doc']);
+        db.exec("DELETE FROM spans WHERE block_id='doc'");
+        assert.deepEqual(await repository.allIds(), ['nested', 'second']);
     } finally {
         db.close();
     }

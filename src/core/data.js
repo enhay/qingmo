@@ -12,6 +12,8 @@ const DEFAULT_SETTINGS = {
 };
 // 收录开关标签：正文或文档标签精确等于它时收入轻墨（PRD 6.1）。
 const COLLECT_TAG = '轻墨';
+const COLLECT_CONTAINERS = { i: 'NodeListItem', b: 'NodeBlockquote', s: 'NodeSuperBlock' };
+const COLLECT_BLOCK_TYPES = { p: 'NodeParagraph', h: 'NodeHeading', d: 'NodeDocument', ...COLLECT_CONTAINERS };
 // ECMAScript whitespace used by countText; SQLite length counts Unicode code points.
 const TEXT_WHITESPACE = [
     9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233,
@@ -21,6 +23,36 @@ const textLengthSQL = expression =>
     `length(${TEXT_WHITESPACE.reduce((sql, code) => `replace(${sql},char(${code}),'')`, expression)})`;
 const COLLECT_TOKEN = '#' + COLLECT_TAG + '#';
 const literal = value => "'" + String(value).replace(/'/g, "''") + "'";
+const containerTypesSQL = Object.keys(COLLECT_CONTAINERS).map(literal).join(',');
+
+function collectionTagNodes(element) {
+    return Array.from(element.querySelectorAll('[data-type~="tag"]')).filter(
+        tag => tag.textContent.replace(/^[\u2060\u200b#]+|[\u2060\u200b#]+$/g, '') === COLLECT_TAG
+    );
+}
+function collectionTagOwner(tag) {
+    const owner = tag.closest('[data-node-id]');
+    const parent = owner?.parentElement?.closest('[data-node-id]');
+    return owner?.getAttribute('data-type') === 'NodeParagraph' &&
+        Object.values(COLLECT_CONTAINERS).includes(parent?.getAttribute('data-type'))
+        ? parent
+        : owner;
+}
+function hasCollectionTag(element) {
+    return collectionTagNodes(element).some(tag => collectionTagOwner(tag) === element);
+}
+function canTagBlock(element) {
+    return Object.values(COLLECT_BLOCK_TYPES).includes(element?.getAttribute('data-type'));
+}
+function nativeBlockElement(doc, dom, id) {
+    const template = doc.createElement('template');
+    template.innerHTML = dom;
+    const block = Array.from(template.content.querySelectorAll('[data-node-id]')).find(
+        node => node.getAttribute('data-node-id') === id
+    );
+    if (!block) throw Object.assign(new Error('MEMO_INVALID_DOM'), { code: 'MEMO_INVALID_DOM' });
+    return block;
+}
 const localDay = date =>
     `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
 function lastYearToday(date = new Date()) {
@@ -135,63 +167,6 @@ function allImagePaths(markdown) {
     return images;
 }
 
-function removeNativeTagMarkdown(markdown) {
-    return transformProse(markdown, part => {
-        let out = '';
-        for (let i = 0; i < part.length;) {
-            const start = i,
-                linked = part[i] === '[' || (part[i] === '#' && part[i + 1] === '[');
-            if (part[i] === '\\' && part.startsWith(COLLECT_TOKEN, i + 1)) {
-                out += part.slice(i, i + 1 + COLLECT_TOKEN.length);
-                i += 1 + COLLECT_TOKEN.length;
-                continue;
-            }
-            if (part[i] === '<') {
-                const end = part.indexOf('>', i + 1);
-                if (end > i) {
-                    out += part.slice(i, end + 1);
-                    i = end + 1;
-                    continue;
-                }
-            }
-            if (linked) {
-                const bracket = i + (part[i] === '#' ? 1 : 0),
-                    end = part.indexOf(']', bracket + 1);
-                if (end > bracket && part[end + 1] === '(') {
-                    let depth = 1,
-                        j = end + 2;
-                    while (j < part.length && depth) {
-                        if (part[j] === '(') depth++;
-                        else if (part[j] === ')') depth--;
-                        j++;
-                    }
-                    if (depth === 0) {
-                        const tagged =
-                            part[i] === '#' && part[j] === '#' && part.slice(bracket + 1, end) === COLLECT_TAG;
-                        out += tagged ? part.slice(bracket, j) : part.slice(i, j);
-                        i = j + (tagged ? 1 : 0);
-                        continue;
-                    }
-                }
-            }
-            const wrapper = ['**', '~~', '__', '*', '_', ''].find(mark =>
-                part.startsWith(mark + COLLECT_TOKEN + mark, i)
-            );
-            if (wrapper !== undefined) {
-                i += COLLECT_TOKEN.length + wrapper.length * 2;
-                continue;
-            }
-            if (/^(?:[a-z][a-z\d+.-]*:\/\/|mailto:)/i.test(part.slice(i, i + 20))) {
-                while (i < part.length && !/\s/.test(part[i])) i++;
-                out += part.slice(start, i);
-                continue;
-            }
-            out += part[i++];
-        }
-        return out;
-    });
-}
-
 class DraftStore {
     constructor(storage) {
         this.storage = storage;
@@ -243,11 +218,8 @@ const MEMOS = `all_tags AS (
  SELECT block_id,content AS name FROM spans WHERE instr(' '||type||' ',' tag ')>0
 ), tagged_docs AS (
  SELECT DISTINCT b.id FROM blocks b JOIN all_tags t ON t.block_id=b.id WHERE b.type='d' AND t.name=${literal(COLLECT_TAG)}
-), marked AS (
- SELECT b.id,b.created,b.type,b.root_id FROM blocks b WHERE b.type<>'d' AND b.id IN
- (SELECT a.block_id FROM attributes a WHERE a.name='custom-qingmo-memo' AND a.value='1')
 ), tag_candidates AS (
- SELECT DISTINCT CASE WHEN b.type='p' AND p.type IN ('i','b','s') THEN p.id ELSE b.id END AS id
+ SELECT DISTINCT CASE WHEN b.type='p' AND p.type IN (${containerTypesSQL}) THEN p.id ELSE b.id END AS id
  FROM spans sp JOIN blocks b ON b.id=sp.block_id LEFT JOIN blocks p ON p.id=b.parent_id
  WHERE instr(' '||sp.type||' ',' tag ')>0 AND sp.content=${literal(COLLECT_TAG)} AND b.type<>'d'
 ), climb(candidate,id,parent_id,depth) AS (
@@ -255,11 +227,11 @@ const MEMOS = `all_tags AS (
  UNION ALL SELECT c.candidate,p.id,p.parent_id,c.depth+1 FROM climb c JOIN blocks p ON p.id=c.parent_id
  WHERE p.type NOT IN ('d','h')
 ), tagged AS (
- SELECT DISTINCT COALESCE((SELECT c.id FROM climb c JOIN marked m ON m.id=c.id WHERE c.candidate=t.id ORDER BY c.depth LIMIT 1),
-   (SELECT c.id FROM climb c JOIN tag_candidates outer_tag ON outer_tag.id=c.id WHERE c.candidate=t.id ORDER BY c.depth DESC LIMIT 1)) AS id
+ SELECT DISTINCT (SELECT c.id FROM climb c JOIN tag_candidates outer_tag ON outer_tag.id=c.id
+   WHERE c.candidate=t.id ORDER BY c.depth DESC LIMIT 1) AS id
  FROM tag_candidates t
 ), memos AS (
- SELECT b.id,b.created,b.type,b.root_id FROM blocks b WHERE b.id IN (SELECT id FROM marked UNION SELECT id FROM tagged UNION SELECT id FROM tagged_docs)
+ SELECT b.id,b.created,b.type,b.root_id FROM blocks b WHERE b.id IN (SELECT id FROM tagged UNION SELECT id FROM tagged_docs)
  AND (b.type='d' OR b.root_id NOT IN (SELECT id FROM tagged_docs))
 )`;
 const TREE = `WITH RECURSIVE ${MEMOS}, descendants(memo_id,id,whole_doc) AS (
@@ -282,8 +254,9 @@ function dailyOrder(ids, day) {
     return result;
 }
 class MemoRepository {
-    constructor(request) {
+    constructor(request, doc = globalThis.document) {
         this.request = request;
+        this.doc = doc;
         this.history = null;
     }
     async sql(stmt) {
@@ -360,7 +333,9 @@ class MemoRepository {
                 )
             );
         if (kind === 'untagged')
-            where.push(`NOT ${descendant('EXISTS (SELECT 1 FROM all_tags t WHERE t.block_id=c.id)')}`);
+            where.push(
+                `NOT ${descendant(`EXISTS (SELECT 1 FROM all_tags t WHERE t.block_id=c.id AND t.name<>${literal(COLLECT_TAG)})`)}`
+            );
         if (day) {
             if (!/^\d{8}$/.test(day)) throw Object.assign(new Error('INVALID_DAY'), { code: 'INVALID_DAY' });
             where.push(`substr(m.created,1,8)=${literal(day)}`);
@@ -474,20 +449,49 @@ class MemoRepository {
         }
         return ids;
     }
-    async canAdd(id) {
-        const rows = await this.sql(`WITH RECURSIVE ${MEMOS}, parents(id,parent_id,type) AS (
-      SELECT x.id,x.parent_id,x.type FROM blocks x WHERE x.id=${literal(id)}
+    async addTarget(id) {
+        const rows = await this.sql(`WITH RECURSIVE ${MEMOS}, target AS (
+      SELECT CASE WHEN b.type='p' AND p.type IN (${containerTypesSQL}) THEN p.id ELSE b.id END AS id
+      FROM blocks b LEFT JOIN blocks p ON p.id=b.parent_id WHERE b.id=${literal(id)}
+    ), parents(id,parent_id,type) AS (
+      SELECT x.id,x.parent_id,x.type FROM blocks x JOIN target t ON x.id=t.id
       UNION ALL SELECT p.id,p.parent_id,p.type FROM parents x JOIN blocks p ON p.id=x.parent_id WHERE p.type NOT IN ('d','h')
-    ) SELECT 1 AS yes FROM blocks b WHERE b.id=${literal(id)} AND b.type<>'d' AND b.root_id NOT IN (SELECT id FROM tagged_docs)
+    ) SELECT b.id,b.type FROM blocks b JOIN target t ON b.id=t.id
+      WHERE b.type IN (${Object.keys(COLLECT_BLOCK_TYPES).map(literal).join(',')})
+      AND b.root_id NOT IN (SELECT id FROM tagged_docs)
       AND NOT EXISTS (SELECT 1 FROM parents x JOIN memos m ON m.id=x.id) LIMIT 1`);
-        return rows.length > 0;
+        return rows[0] || null;
+    }
+    async canAdd(id) {
+        return Boolean(await this.addTarget(id));
     }
     async add(id) {
-        if (!(await this.canAdd(id))) throw Object.assign(new Error('MEMO_NOT_ADDABLE'), { code: 'MEMO_NOT_ADDABLE' });
-        await this.request('/api/attr/setBlockAttrs', {
-            id,
-            attrs: { 'custom-qingmo-memo': '1', 'custom-qingmo-added': '1' }
-        });
+        const target = await this.addTarget(id);
+        if (!target) throw Object.assign(new Error('MEMO_NOT_ADDABLE'), { code: 'MEMO_NOT_ADDABLE' });
+        id = target.id;
+        if (target.type === 'd') {
+            const attrs = await this.request('/api/attr/getBlockAttrs', { id });
+            const tags = String(attrs.tags || '')
+                .split(',')
+                .filter(Boolean);
+            if (!tags.some(tag => tag.trim() === COLLECT_TAG)) tags.push(COLLECT_TAG);
+            await this.request('/api/attr/setBlockAttrs', { id, attrs: { tags: tags.join(',') } });
+        } else if (Object.hasOwn(COLLECT_CONTAINERS, target.type)) {
+            // Insert only the new child; existing child IDs, layouts and attributes stay with SiYuan.
+            await this.request('/api/block/appendBlock', { parentID: id, dataType: 'markdown', data: COLLECT_TOKEN });
+        } else {
+            const { dom } = await this.request('/api/block/getBlockDOM', { id });
+            const block = nativeBlockElement(this.doc, dom, id);
+            const editable = Array.from(block.querySelectorAll('[contenteditable="true"]')).find(
+                element => element.closest('[data-node-id]') === block
+            );
+            if (!editable) throw Object.assign(new Error('MEMO_INVALID_DOM'), { code: 'MEMO_INVALID_DOM' });
+            const tag = this.doc.createElement('span');
+            tag.setAttribute('data-type', 'tag');
+            tag.textContent = COLLECT_TAG;
+            editable.append(this.doc.createTextNode(' '), tag);
+            await this.request('/api/block/updateBlock', { id, dataType: 'dom', data: block.outerHTML });
+        }
         return { id };
     }
     async remove(id) {
@@ -506,16 +510,19 @@ class MemoRepository {
             `WITH RECURSIVE nodes(id) AS (SELECT ${literal(id)} UNION ALL SELECT b.id FROM blocks b JOIN nodes n ON b.parent_id=n.id JOIN blocks current ON current.id=n.id WHERE b.type<>'h' AND current.type<>'h') SELECT DISTINCT n.id FROM nodes n JOIN spans sp ON sp.block_id=n.id WHERE instr(' '||sp.type||' ',' tag ')>0 AND sp.content=${literal(COLLECT_TAG)}`
         );
         for (const row of leaves) {
-            const result = await this.request('/api/block/getBlockKramdown', { id: row.id });
-            const stripped = removeNativeTagMarkdown(result.kramdown);
-            if (stripped !== result.kramdown)
-                await this.request('/api/block/updateBlock', { id: row.id, dataType: 'markdown', data: stripped });
+            const { dom } = await this.request('/api/block/getBlockDOM', { id: row.id });
+            const block = nativeBlockElement(this.doc, dom, row.id);
+            for (const tag of collectionTagNodes(block)) {
+                const types = tag
+                    .getAttribute('data-type')
+                    .split(' ')
+                    .filter(type => type !== 'tag');
+                // A combined tag/link retains its link text and target when the tag mark is removed.
+                if (types.includes('a')) tag.setAttribute('data-type', types.join(' '));
+                else tag.remove();
+            }
+            await this.request('/api/block/updateBlock', { id: row.id, dataType: 'dom', data: block.outerHTML });
         }
-        if (attrs['custom-qingmo-memo'] || attrs['custom-qingmo-added'])
-            await this.request('/api/attr/setBlockAttrs', {
-                id,
-                attrs: { 'custom-qingmo-memo': '', 'custom-qingmo-added': '' }
-            });
         return { id };
     }
     async periodStats({ year = new Date().getFullYear(), month = null } = {}) {
@@ -601,6 +608,16 @@ class MemoRepository {
             tags
         };
     }
+    hasCollectionTag(markdown, type = 's') {
+        const lute = this.doc.defaultView.Lute.New();
+        lute.SetTag(true);
+        lute.SetSuperBlock(true);
+        const template = this.doc.createElement('template');
+        const text = normalizeTags(markdown);
+        template.innerHTML = lute.Md2BlockDOM(type === 's' ? `{{{row\n${text}\n}}}` : text);
+        const root = template.content.firstElementChild;
+        return Boolean(root && hasCollectionTag(root));
+    }
     async save({ id, text, images = [] }, settings, date = new Date()) {
         if (typeof text !== 'string' || !Array.isArray(images) || !images.every(validImage))
             throw Object.assign(new Error('MEMO_INVALID'), { code: 'MEMO_INVALID' });
@@ -656,9 +673,10 @@ class MemoRepository {
                 }
             );
         const parsed = parseMemoMarkdown(text);
-        const body =
+        let body =
             normalizeTags(parsed.text) +
             [...parsed.images, ...images].map(path => '\n\n![](' + path.replace(/ /g, '%20') + ')').join('');
+        if (!id && !this.hasCollectionTag(body)) body += '\n\n' + COLLECT_TOKEN;
         const ial = Object.entries(attrs)
             .filter(([key]) => /^[\w-]+$/.test(key))
             .map(
@@ -775,6 +793,8 @@ function stableReviewIds(ids, scope, storage, date = new Date()) {
 export {
     lastYearToday,
     COLLECT_TAG,
+    canTagBlock,
+    hasCollectionTag,
     normalizeScope,
     stableReviewIds,
     transformProse,

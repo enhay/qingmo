@@ -5,7 +5,7 @@ import { mount, unmount } from 'svelte';
 import FloatingCapture from './components/FloatingCapture.svelte';
 
 const TAB_TYPE = 'qingmo-tab';
-import { MemoRepository, DEFAULT_SETTINGS, COLLECT_TAG } from './core/data.js';
+import { MemoRepository, DEFAULT_SETTINGS, COLLECT_TAG, hasCollectionTag, canTagBlock } from './core/data.js';
 import { createInsights } from './state/insights.svelte.js';
 import { createEditor } from './editor/editor.js';
 import { transcribeAudio } from './core/transcription.js';
@@ -36,7 +36,7 @@ export default class QingMoPlugin extends Plugin {
             if (envelope.code !== 0) throw new Error(envelope.msg || this.t('requestFailed', { code: envelope.code }));
             return envelope.data;
         };
-        this.repository = new MemoRepository(this.request);
+        this.repository = new MemoRepository(this.request, document);
         this.repository.history = new MemoHistory(this.repository, document);
         const saved = await this.loadData('settings.json');
         this.shared = createSharedState({
@@ -124,26 +124,13 @@ export default class QingMoPlugin extends Plugin {
                     .some(tag => tag.trim() === COLLECT_TAG)
             )
                 return;
-            const hasTag = element =>
-                Array.from(element.querySelectorAll('[data-type~="tag"]')).some(tag => {
-                    if (tag.textContent.replace(/^[\u2060\u200b#]+|[\u2060\u200b#]+$/g, '') !== COLLECT_TAG)
-                        return false;
-                    const owner = tag.closest('[data-node-id]');
-                    const parent = owner?.parentElement?.closest('[data-node-id]');
-                    const candidate =
-                        owner?.getAttribute('data-type') === 'NodeParagraph' &&
-                        ['NodeListItem', 'NodeBlockquote', 'NodeSuperBlock'].includes(parent?.getAttribute('data-type'))
-                            ? parent
-                            : owner;
-                    return candidate === element;
-                });
-            const collected = element => element.getAttribute('custom-qingmo-memo') === '1' || hasTag(element);
             let ancestor = block.parentElement?.closest('[data-node-id]');
             while (ancestor) {
-                if (ancestor.getAttribute('data-type') !== 'NodeHeading' && collected(ancestor)) return;
+                if (ancestor.getAttribute('data-type') !== 'NodeHeading' && hasCollectionTag(ancestor)) return;
                 ancestor = ancestor.parentElement?.closest('[data-node-id]');
             }
-            const remove = collected(block);
+            const remove = hasCollectionTag(block);
+            if (!remove && !canTagBlock(block)) return;
             detail.menu.addItem({
                 icon: 'iconQingMo',
                 label: this.t(remove ? 'removeMemo' : 'addMemo'),
@@ -152,13 +139,8 @@ export default class QingMoPlugin extends Plugin {
                         const memo = await this.repository.get(id);
                         if (remove) {
                             if (!memo) return;
-                            const explanation =
-                                memo.marker === '1' && memo.tags.includes(COLLECT_TAG)
-                                    ? 'removeBothExplanation'
-                                    : memo.tags.includes(COLLECT_TAG)
-                                      ? 'removeTagExplanation'
-                                      : 'removeAttrExplanation';
-                            if (!window.confirm(this.t('removeConfirm') + '\n' + this.t(explanation))) return;
+                            if (!window.confirm(this.t('removeConfirm') + '\n' + this.t('removeTagExplanation')))
+                                return;
                             await this.repository.remove(id);
                         } else {
                             if (!(await this.repository.canAdd(id))) return;

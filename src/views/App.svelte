@@ -2,7 +2,7 @@
     import { setContext, onMount, tick, untrack } from 'svelte';
     import { CONTEXT, displayDay } from './context.js';
     import { audioErrorCode } from '../core/transcription.js';
-    import { parseMemoMarkdown, COLLECT_TAG, lastYearToday } from '../core/data.js';
+    import { parseMemoMarkdown, lastYearToday } from '../core/data.js';
     import Sidebar from './Sidebar.svelte';
     import Composer from './Composer.svelte';
     import Review from './Review.svelte';
@@ -693,7 +693,8 @@
                         id &&
                         !(await repository.list({ ...filter, id: typeof id === 'string' ? id : id.id })).items.length
                     ) {
-                        notify('savedOutsideFilter');
+                        const memo = await repository.get(typeof id === 'string' ? id : id.id);
+                        notify(memo ? 'savedOutsideFilter' : 'savedOutsideCollection');
                     } else notify(pending ? 'savedPending' : 'saved');
                 } catch {
                     notify('savedRefreshFailed');
@@ -889,11 +890,7 @@
                             memo.type === 'd'
                                 ? 'removeDocumentExplanation'
                                 : memo.external
-                                  ? memo.marker === '1' && memo.tags.includes(COLLECT_TAG)
-                                      ? 'removeBothExplanation'
-                                      : memo.tags.includes(COLLECT_TAG)
-                                        ? 'removeTagExplanation'
-                                        : 'removeAttrExplanation'
+                                  ? 'removeTagExplanation'
                                   : 'deleteExplanation'
                         )}
                     </p>
