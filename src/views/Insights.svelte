@@ -300,6 +300,7 @@
                 </div>
                 {#if !conversation}<p class="qm-insight-explanation">
                         {t('aiExternal', { model: snapshot.model.name })}
+                        {t('aiDisclaimer')}
                     </p>{/if}
             {/if}
             <div class="qm-insight-messages" role="log" aria-label={t('insightConversation')} aria-live="off">
@@ -326,7 +327,6 @@
                 {/each}
             </div>
             {#if conversation}
-                <p class="qm-insight-explanation">{t('aiDisclaimer')}</p>
                 <div class="qm-insight-actions">
                     <Button label={t('openNative')} disabled={!result?.id} onclick={() => openBlock(result.id)} />
                     <Button label={t('copyResult')} onclick={copy} />
@@ -379,9 +379,7 @@
                                           ? 'streaming'
                                           : 'generating')
                             )
-                          : phase === 'done'
-                            ? t('insightPhase_done')
-                            : ''}</span
+                          : ''}</span
                 >
                 {#if busy && active && phase !== 'saving'}<Button
                         label={t('stopInsight')}

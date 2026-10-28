@@ -314,7 +314,6 @@
   "aiTimeout": "模型请求超时，已有文字保留，可主动重新回答",
   "aiTruncated": "回答达到模型输出上限，以上内容尚未完成，未自动保存",
   "aiIncomplete": "模型未完成这次回答，已有文字保留，未自动保存",
-  "insightPhase_done": "回答已完成，已保存",
   "aiAuthFailed": "模型认证失败，请检查思源 AI 设置中的密钥和权限",
   "aiRateLimited": "模型服务暂时限流，请稍后主动重试"
 }
