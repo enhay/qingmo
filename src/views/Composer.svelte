@@ -767,6 +767,7 @@
     <div
         bind:this={candidates}
         class="qm-candidates"
+        hidden={!references.length && !tagOptions.length}
         role="listbox"
         aria-label={t(references.length ? 'referenceCandidates' : 'tags')}
         style:left={candidateLeft + 'px'}
