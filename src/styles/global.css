@@ -2002,6 +2002,25 @@
     color: var(--qm-text-secondary);
     text-decoration: none;
 }
+.qm-root[data-layout='mobile'] .qm-card .qm-inline-tag {
+    background: transparent !important;
+    color: var(--qm-text-secondary) !important;
+    padding: 0 2px !important;
+}
+.qm-root[data-layout='mobile'] .qm-card .qm-body a[href^='siyuan://blocks/']:not(.qm-reference) {
+    color: var(--qm-text-secondary);
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+.qm-root[data-layout='mobile'] .qm-card .qm-reference-count {
+    margin-top: 4px;
+    color: var(--qm-text-secondary);
+    font-size: 12px;
+}
+.qm-root[data-layout='mobile'] .qm-card .qm-reference-count svg {
+    width: 14px;
+    height: 14px;
+}
 .qm-entry {
     padding-right: 56px !important;
 }
