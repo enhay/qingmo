@@ -284,12 +284,13 @@
     function startEntryHold(event) {
         if (!event.isPrimary || event.button !== 0 || entryGesture) return;
         entryLong = false;
-        const gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, active: true, cancel: false };
+        event.preventDefault();
+        const gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
         entryGesture = gesture;
         root.setPointerCapture(event.pointerId);
         entryHold = setTimeout(() => {
             entryLong = true;
-            composer?.beginRecording({ gesture });
+            composer?.beginRecording();
         }, 400);
     }
     function moveEntryHold(event) {
@@ -301,16 +302,12 @@
             }
             return;
         }
-        entryGesture.cancel = entryGesture.y - event.clientY > 60;
-        composer?.updateHoldRecording(entryGesture.cancel);
     }
     function finishEntryHold(event, cancelled = false) {
         if (!entryGesture || (event && event.pointerId !== entryGesture.id)) return;
         clearTimeout(entryHold);
         const gesture = entryGesture;
         entryGesture = null;
-        gesture.active = false;
-        if (entryLong) composer?.endHoldRecording(cancelled || gesture.cancel);
         if (root.hasPointerCapture(gesture.id)) root.releasePointerCapture(gesture.id);
         if (!entryLong && !cancelled) compose();
         if (cancelled) entryLong = true;
@@ -506,6 +503,7 @@
     onpointercancel={event => finishEntryHold(event, true)}
     onlostpointercapture={event => finishEntryHold(event, true)}
     class={'qm-root qm-' + mode}
+    class:qm-compose-active={composeOpen}
     class:qm-sidebar-open={sideOpen}
     class:qm-review-active={!!reviewMode}
     data-layout={layout}
