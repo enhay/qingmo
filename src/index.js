@@ -108,6 +108,16 @@ export default class QingMoPlugin extends Plugin {
         this.keyboardHandler = () => {
             for (const view of this.views) view.keyboardChanged();
         };
+        this.keyboardShowHandler = () => {
+            this.mobileKeyboardVisible = true;
+            this.floating?.setKeyboardVisible(true);
+            this.keyboardHandler();
+        };
+        this.keyboardHideHandler = () => {
+            this.mobileKeyboardVisible = false;
+            this.floating?.setKeyboardVisible(false);
+            this.keyboardHandler();
+        };
         this.foregroundHandler = () => {
             if (document.visibilityState === 'visible') this.refreshViews();
         };
@@ -156,8 +166,8 @@ export default class QingMoPlugin extends Plugin {
         };
         this.eventBus.on('click-blockicon', this.blockMenuHandler);
         this.eventBus.on('sync-end', this.refreshViews);
-        this.eventBus.on('mobile-keyboard-show', this.keyboardHandler);
-        this.eventBus.on('mobile-keyboard-hide', this.keyboardHandler);
+        this.eventBus.on('mobile-keyboard-show', this.keyboardShowHandler);
+        this.eventBus.on('mobile-keyboard-hide', this.keyboardHideHandler);
         document.addEventListener('visibilitychange', this.foregroundHandler);
         window.addEventListener('focus', this.refreshViews);
         window.visualViewport?.addEventListener('resize', this.keyboardHandler);
@@ -376,7 +386,11 @@ export default class QingMoPlugin extends Plugin {
         if (!this.mobile || !this.settings.floatingButton || this.disposed || this.dialog) return;
         this.floating = mount(FloatingCapture, {
             target: document.body,
-            props: { label: this.t('floatingCapture'), onclick: () => this.open(true) }
+            props: {
+                label: this.t('floatingCapture'),
+                onclick: () => this.open(true),
+                keyboardVisible: !!this.mobileKeyboardVisible
+            }
         });
     }
     onunload() {
@@ -390,8 +404,8 @@ export default class QingMoPlugin extends Plugin {
         if (this.refreshViews) {
             this.eventBus.off('click-blockicon', this.blockMenuHandler);
             this.eventBus.off('sync-end', this.refreshViews);
-            this.eventBus.off('mobile-keyboard-show', this.keyboardHandler);
-            this.eventBus.off('mobile-keyboard-hide', this.keyboardHandler);
+            this.eventBus.off('mobile-keyboard-show', this.keyboardShowHandler);
+            this.eventBus.off('mobile-keyboard-hide', this.keyboardHideHandler);
             document.removeEventListener('visibilitychange', this.foregroundHandler);
             window.removeEventListener('focus', this.refreshViews);
             window.visualViewport?.removeEventListener('resize', this.keyboardHandler);

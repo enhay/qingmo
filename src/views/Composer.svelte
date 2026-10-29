@@ -99,7 +99,9 @@
         if (formatOpen && !formatControl?.contains(event.target)) formatOpen = false;
     }
     let pendingUpload = $state(null),
-        recordStarting = $state(false);
+        recordStarting = $state(false),
+        holdRecording = $state(false),
+        cancelHold = $state(false);
     let recording = $state(false),
         seconds = $state(0),
         audioRows = $state([]),
@@ -125,10 +127,7 @@
         audioRows = editor?.audioSegments() || [];
     }
     function stopRequests() {
-        recordSerial++;
-        recorder?.cancel();
-        recorder = null;
-        recording = false;
+        cancelRecording();
         for (const [key, controller] of requests) {
             controller.abort();
             shared.setTranscription?.(draftId + ':' + key, null);
@@ -202,7 +201,7 @@
         syncAudio();
         tick().then(resizeInput);
     }
-    export async function compose(memo) {
+    export async function compose(memo, { focus = true } = {}) {
         if (!editor) {
             await tick();
             if (!editor) return;
@@ -226,7 +225,7 @@
         opened = true;
         onopen();
         await tick();
-        element.focus();
+        if (focus) element.focus();
         resizeInput();
         if (!memo && !shared.settings.notebook) {
             closeCompose();
@@ -275,16 +274,23 @@
         syncAudio();
         flushDraft();
     }
-    export async function beginRecording() {
+    export async function beginRecording({ gesture } = {}) {
         if (recording || recordStarting || busy || uploading) return;
         if (inline) {
             if (beforeCompose && !beforeCompose()) return;
             if (stale) loadDraft(editingMemo);
         }
-        if (!inline && !opened) await compose();
+        if (!inline && !opened) await compose(undefined, { focus: false });
+        if (gesture && !gesture.active) return;
         if (!inline && !opened) return;
         const token = ++recordSerial;
         recordStarting = true;
+        seconds = 0;
+        levels = [];
+        holdRecording = !!gesture;
+        cancelHold = !!gesture?.cancel;
+        formatOpen = false;
+        if (!inline) element?.blur();
         try {
             const next = await startRecording({
                 onLevel: values => {
@@ -296,7 +302,8 @@
                 onLimit: () => {
                     if (token === recordSerial) {
                         onnotify('recordingLimit');
-                        finishRecording();
+                        if (cancelHold) cancelRecording();
+                        else finishRecording();
                     }
                 }
             });
@@ -310,8 +317,28 @@
         } catch (e) {
             if (token === recordSerial) onnotify('audioError_' + audioErrorCode(e));
         } finally {
-            recordStarting = false;
+            if (token === recordSerial) {
+                recordStarting = false;
+                if (!recording) holdRecording = false;
+            }
         }
+    }
+    export function updateHoldRecording(cancel) {
+        cancelHold = cancel;
+    }
+    export function endHoldRecording(cancel = false) {
+        if (!holdRecording) return;
+        if (cancel || recordStarting) cancelRecording();
+        else finishRecording();
+    }
+    function cancelRecording() {
+        recordSerial++;
+        recorder?.cancel();
+        recorder = null;
+        recording = false;
+        recordStarting = false;
+        holdRecording = false;
+        cancelHold = false;
     }
     async function uploadRecording(blob) {
         const token = recordSerial;
@@ -346,13 +373,18 @@
             token = recordSerial;
         if (!current) return;
         recorder = null;
+        uploading = true;
         recording = false;
+        holdRecording = false;
+        cancelHold = false;
         recordCaret = editor.captureCaret();
         try {
             const blob = await current.stop();
             if (blob && !dead && token === recordSerial) await uploadRecording(blob);
         } catch (e) {
-            if (!dead) onnotify('audioError_' + audioErrorCode(e));
+            if (!dead && token === recordSerial) onnotify('audioError_' + audioErrorCode(e));
+        } finally {
+            if (!dead && token === recordSerial) uploading = false;
         }
     }
     async function transcribe(segment, blob) {
@@ -797,7 +829,14 @@
             if (e.target.closest('button')) e.preventDefault();
         }}
     >
-        {#if recording}<div
+        {#if recordStarting || holdRecording}<div
+                class="qm-record-hint"
+                role="status"
+                data-state={cancelHold ? 'cancel' : recordStarting ? 'starting' : 'holding'}
+            >
+                {t(cancelHold ? 'releaseCancelRecording' : recordStarting ? 'startingRecording' : 'holdRecordingHint')}
+            </div>{/if}
+        {#if recording || recordStarting}<div
                 class="qm-recording"
                 role="status"
                 aria-label={t('recordingTime', { seconds })}
@@ -807,16 +846,13 @@
                     >{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span
                 ><small>/ 1:00</small><span class="qm-meter" aria-hidden="true"
                     >{#each levels as level}<i style:height={4 + level * 20 + 'px'}></i>{/each}</span
-                ><Button
-                    label={t('cancelRecording')}
-                    icon="close"
-                    onclick={() => {
-                        recorder?.cancel();
-                        recorder = null;
-                        recording = false;
-                        recordSerial++;
-                    }}
-                /><Button label={t('finishRecording')} icon="stop" class="qm-send" onclick={finishRecording} />
+                ><Button label={t('cancelRecording')} icon="close" onclick={cancelRecording} /><Button
+                    label={t('finishRecording')}
+                    icon="stop"
+                    class="qm-send"
+                    disabled={recordStarting}
+                    onclick={finishRecording}
+                />
             </div>{:else}
             <Button
                 label={t('tag')}
@@ -994,6 +1030,21 @@
         .qm-meter i {
             display: none;
         }
+    }
+    .qm-record-hint {
+        position: absolute;
+        bottom: 64px;
+        left: 12px;
+        right: 12px;
+        padding: 8px;
+        border-radius: 8px;
+        background: var(--qm-surface);
+        color: var(--qm-text-secondary);
+        text-align: center;
+        pointer-events: none;
+    }
+    .qm-record-hint[data-state='cancel'] {
+        color: var(--qm-danger);
     }
     .qm-recording {
         display: flex;

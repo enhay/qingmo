@@ -69,7 +69,8 @@
         insight = $state(null),
         transcribingMemo = $state(false),
         entryHold,
-        entryLong = false;
+        entryLong = false,
+        entryGesture;
     let serial = 0,
         dead = false,
         searchTimer,
@@ -280,6 +281,40 @@
         reviewMode = '';
         refresh();
     }
+    function startEntryHold(event) {
+        if (!event.isPrimary || event.button !== 0 || entryGesture) return;
+        entryLong = false;
+        const gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, active: true, cancel: false };
+        entryGesture = gesture;
+        root.setPointerCapture(event.pointerId);
+        entryHold = setTimeout(() => {
+            entryLong = true;
+            composer?.beginRecording({ gesture });
+        }, 400);
+    }
+    function moveEntryHold(event) {
+        if (!entryGesture || event.pointerId !== entryGesture.id) return;
+        if (!entryLong) {
+            if (Math.hypot(event.clientX - entryGesture.x, event.clientY - entryGesture.y) > 12) {
+                entryLong = true;
+                finishEntryHold(event, true);
+            }
+            return;
+        }
+        entryGesture.cancel = entryGesture.y - event.clientY > 60;
+        composer?.updateHoldRecording(entryGesture.cancel);
+    }
+    function finishEntryHold(event, cancelled = false) {
+        if (!entryGesture || (event && event.pointerId !== entryGesture.id)) return;
+        clearTimeout(entryHold);
+        const gesture = entryGesture;
+        entryGesture = null;
+        gesture.active = false;
+        if (entryLong) composer?.endHoldRecording(cancelled || gesture.cancel);
+        if (root.hasPointerCapture(gesture.id)) root.releasePointerCapture(gesture.id);
+        if (!entryLong && !cancelled) compose();
+        if (cancelled) entryLong = true;
+    }
     export async function compose(memo) {
         if (reviewMode) closeReview();
         await composer?.compose(memo);
@@ -342,6 +377,7 @@
         dead = true;
         serial++;
         clearTimeout(searchTimer);
+        finishEntryHold(null, true);
         clearTimeout(entryHold);
     }
     function keyboard(e) {
@@ -416,9 +452,12 @@
             key = e => {
                 if (/^(Tab|Enter| |Escape|Arrow)/.test(e.key)) pointerUsed = false;
             };
+        const interruptHold = () => finishEntryHold(null, true);
         const foreground = () => {
             if (!doc.hidden) refresh();
+            else interruptHold();
         };
+        win.addEventListener('blur', interruptHold);
         doc.addEventListener('visibilitychange', foreground);
         win.addEventListener('focus', foreground);
         doc.addEventListener('pointerdown', pointer, true);
@@ -434,6 +473,7 @@
             resize?.disconnect();
             doc.removeEventListener('visibilitychange', foreground);
             win.removeEventListener('focus', foreground);
+            win.removeEventListener('blur', interruptHold);
             doc.removeEventListener('pointerdown', pointer, true);
             doc.removeEventListener('keydown', key, true);
             win.visualViewport?.removeEventListener('resize', keyboardChanged);
@@ -461,6 +501,10 @@
     role="region"
     aria-label={t('appName')}
     onkeydown={keyboard}
+    onpointermove={moveEntryHold}
+    onpointerup={event => finishEntryHold(event)}
+    onpointercancel={event => finishEntryHold(event, true)}
+    onlostpointercapture={event => finishEntryHold(event, true)}
     class={'qm-root qm-' + mode}
     class:qm-sidebar-open={sideOpen}
     class:qm-review-active={!!reviewMode}
@@ -634,22 +678,15 @@
                     onclick={() => choose({ keyword: '', tag: '', kind: 'all', day: '', source: 'all' })}
                 />{/if}
         </div>
-        <div class="qm-entry-row">
+        <div class="qm-entry-row" hidden={composeOpen || sideOpen || searchOpen || !!modal || !!reviewMode}>
             <Button
                 label={t('inputBar')}
                 icon="plus"
                 class="qm-entry"
-                onpointerdown={() => {
-                    entryLong = false;
-                    entryHold = setTimeout(() => {
-                        entryLong = true;
-                        composer?.beginRecording();
-                    }, 400);
-                }}
-                onpointerup={() => clearTimeout(entryHold)}
-                onpointercancel={() => clearTimeout(entryHold)}
-                onclick={() => {
-                    if (!entryLong) compose();
+                onpointerdown={startEntryHold}
+                oncontextmenu={event => event.preventDefault()}
+                onclick={event => {
+                    if (event.detail === 0) compose();
                     entryLong = false;
                 }}><span>{t('inputBar')}</span></Button
             ><Button

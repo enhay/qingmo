@@ -278,6 +278,10 @@
     object-fit: cover;
 }
 .qm-entry {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
     position: absolute;
     bottom: calc(max(env(safe-area-inset-bottom, 0px), 16px) + 4px);
     left: 28px;
