@@ -179,13 +179,13 @@
     >
         {#if renderMarkdown}{@html rendered.html}{:else}{parsed.text}{/if}
     </div>
-    {#each rendered.audio as segment}<AudioPlayer path={segment.path} {t} pending={segment.pending} />{/each}
     {#if collapseLongMemos && clipped && !review}<Button
             label={t(collapsed ? 'expand' : 'collapse')}
             class="qm-expand"
             aria-expanded={!collapsed}
             onclick={() => (collapsed = !collapsed)}
         />{/if}
+    {#each rendered.audio as segment}<AudioPlayer path={segment.path} {t} pending={segment.pending} />{/each}
     {#if memo.type === 'd' || !rendered.hasTags}<div class="qm-card-tags">
             {#each (memo.tags || []).filter(tag => tag !== COLLECT_TAG) as tag}<button
                     type="button"

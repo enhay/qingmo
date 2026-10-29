@@ -1,6 +1,7 @@
 .qm-root {
     --qm-bg: #f9f9f9;
     --qm-surface: #fff;
+    --qm-audio-bg: #f2f2f2;
     --qm-on-brand: #fff;
     --qm-fill: #ececec;
     --qm-border: #e8e8e8;
@@ -50,6 +51,7 @@
 .qm-root[data-qm-theme='dark'] {
     --qm-bg: #1c1c1e;
     --qm-surface: #2a2a2c;
+    --qm-audio-bg: #151516;
     --qm-fill: #3a3a3c;
     --qm-border: #3a3a3c;
     --qm-border-strong: #48484a;
@@ -70,6 +72,10 @@
     --qm-glass-border: rgba(255, 255, 255, 0.16);
     --qm-glass-highlight: rgba(255, 255, 255, 0.12);
     --qm-glass-shadow: rgba(0, 0, 0, 0.3);
+}
+.qm-root[data-layout='mobile'][data-qm-theme='dark'] {
+    --qm-bg: #141415;
+    --qm-surface: #242425;
 }
 .qm-dock {
     --qm-bg: var(--b3-theme-background);
@@ -2063,9 +2069,13 @@
     text-underline-offset: 3px;
 }
 .qm-root[data-layout='mobile'] .qm-card .qm-body a.qm-reference {
-    margin: 10px 0;
-    padding-left: 6px;
-    background: var(--qm-bg);
+    display: block;
+    margin: 8px 0;
+    padding: 12px 0;
+    border-left: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: transparent;
 }
 .qm-root[data-layout='mobile'] .qm-card .qm-reference-count {
     justify-content: flex-start;
@@ -2284,4 +2294,14 @@
 
 .qm-root[data-layout='mobile'].qm-compose-active .qm-header {
     z-index: 4;
+}
+
+.qm-root[data-layout='mobile'] .qm-card .qm-expand {
+    margin-top: 4px;
+}
+.qm-root[data-layout='mobile'] .qm-card .qm-audio-player {
+    margin: 12px 0 0;
+}
+.qm-root[data-layout='mobile'] .qm-card .qm-expand + .qm-audio-player {
+    margin-top: 4px;
 }

@@ -259,6 +259,7 @@
   "transcriptionMemoChanged": "这条笔记已被修改，识别结果未覆盖新内容。请重新打开后转写。",
   "savedRefreshFailed": "已保存，但暂时无法刷新列表。请稍后刷新。",
   "pinnedLabel": "置顶",
+  "audioProgress": "录音播放进度",
   "playAudio": "播放录音",
   "pauseAudio": "暂停录音",
   "audioPlaybackFailed": "录音无法播放",
