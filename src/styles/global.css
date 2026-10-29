@@ -2172,6 +2172,12 @@
     height: 30px;
 }
 
+.qm-root[data-layout='mobile'] .qm-tools {
+    flex-wrap: nowrap;
+}
+.qm-root[data-layout='mobile'] .qm-tools .qm-divider {
+    display: none;
+}
 .qm-root[data-layout='mobile'] .qm-tools .qm-send {
     width: 44px;
     min-width: 44px;

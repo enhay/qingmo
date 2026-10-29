@@ -77,16 +77,21 @@
             editor.restoreCaret(formatCaret);
             return;
         }
-        if (formatPanel?.contains(event.target) && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+        if (
+            formatPanel?.contains(event.target) &&
+            ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)
+        ) {
             event.preventDefault();
             const buttons = [...formatPanel.querySelectorAll('button')],
-                index = buttons.indexOf(doc.activeElement);
+                index = buttons.indexOf(doc.activeElement),
+                step = ['ArrowUp', 'ArrowDown'].includes(event.key) && !inline ? 3 : 1;
             buttons[
                 event.key === 'Home'
                     ? 0
                     : event.key === 'End'
                       ? buttons.length - 1
-                      : (index + (event.key === 'ArrowLeft' ? -1 : 1) + buttons.length) % buttons.length
+                      : (index + (['ArrowLeft', 'ArrowUp'].includes(event.key) ? -step : step) + buttons.length) %
+                        buttons.length
             ]?.focus();
         }
     }
@@ -823,35 +828,37 @@
             ></i>
             <div bind:this={formatControl} class="qm-format-control">
                 <Button
-                    label={t('formatMore')}
+                    label={t(inline ? 'formatMore' : 'moreActions')}
+                    icon={inline ? undefined : 'more'}
                     class="qm-format-toggle"
                     aria-expanded={formatOpen}
                     aria-controls={formatId}
                     disabled={busy || uploading}
-                    onclick={toggleFormat}><span aria-hidden="true">Aa</span></Button
+                    onclick={toggleFormat}
+                    >{#if inline}<span aria-hidden="true">Aa</span>{/if}</Button
                 >
                 {#if formatOpen}<div
                         bind:this={formatPanel}
                         id={formatId}
                         class="qm-format-popover"
                         role="toolbar"
-                        aria-label={t('formatMore')}
+                        aria-label={t(inline ? 'formatMore' : 'moreActions')}
                     >
-                        {#each ['bold', 'underline', 'highlight'] as key}<Button
+                        {#each inline ? ['bold', 'underline', 'highlight'] : ['bold', 'underline', 'highlight', 'unordered', 'ordered', 'quote'] as key}<Button
                                 label={t(key)}
-                                icon={key}
+                                icon={key === 'unordered' ? 'list' : key}
                                 aria-pressed={!!active[key]}
                                 onclick={() => applyFormat(key)}
                             />{/each}
                     </div>{/if}
             </div>
-            {#each [['unordered', 'list'], ['ordered', 'ordered'], ['quote', 'quote']] as [key, icon]}<Button
-                    label={t(key)}
-                    {icon}
-                    disabled={busy || uploading}
-                    aria-pressed={!!active[key]}
-                    onclick={() => editor.command(key)}
-                />{/each}
+            {#if inline}{#each [['unordered', 'list'], ['ordered', 'ordered'], ['quote', 'quote']] as [key, icon]}<Button
+                        label={t(key)}
+                        {icon}
+                        disabled={busy || uploading}
+                        aria-pressed={!!active[key]}
+                        onclick={() => editor.command(key)}
+                    />{/each}{/if}
             <Button
                 label={t('recordAudio')}
                 icon="mic"
@@ -938,6 +945,12 @@
         border-radius: 12px;
         background: var(--qm-surface);
         box-shadow: 0 4px 16px var(--qm-fill);
+    }
+    :global(.qm-root[data-layout='mobile']) .qm-format-popover {
+        display: grid;
+        grid-template-columns: repeat(3, 44px);
+        left: auto;
+        right: 0;
     }
     .qm-format-popover :global(button) {
         border-radius: 8px;
