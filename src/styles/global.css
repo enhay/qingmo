@@ -22,6 +22,10 @@
     --qm-overlay: rgba(0, 0, 0, 0.5);
     --qm-viewer-scrim: rgba(0, 0, 0, 0.75);
     --qm-scrim-blur: rgba(255, 255, 255, 0.6);
+    --qm-glass-bg: rgba(255, 255, 255, 0.82);
+    --qm-glass-border: rgba(255, 255, 255, 0.65);
+    --qm-glass-highlight: rgba(255, 255, 255, 0.75);
+    --qm-glass-shadow: rgba(0, 0, 0, 0.12);
     --qm-keyboard: 0px;
     font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
     color: var(--qm-text);
@@ -62,6 +66,10 @@
     --qm-heat-3: #20a07d;
     --qm-heat-4: #3fc79e;
     --qm-scrim-blur: rgba(28, 28, 30, 0.6);
+    --qm-glass-bg: rgba(42, 42, 44, 0.88);
+    --qm-glass-border: rgba(255, 255, 255, 0.16);
+    --qm-glass-highlight: rgba(255, 255, 255, 0.12);
+    --qm-glass-shadow: rgba(0, 0, 0, 0.3);
 }
 .qm-dock {
     --qm-bg: var(--b3-theme-background);
@@ -2169,4 +2177,25 @@
 
 .qm-counts:hover {
     background: var(--qm-fill);
+}
+
+/* Glass belongs to floating controls; reading surfaces retain their solid background. */
+@supports ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+    .qm-root[data-layout='mobile'] :is(.qm-header > .qm-round, .qm-side-actions, .qm-entry, .qm-action-panel) {
+        background: var(--qm-glass-bg) !important;
+        -webkit-backdrop-filter: blur(20px) saturate(140%);
+        backdrop-filter: blur(20px) saturate(140%);
+        border: 1px solid var(--qm-glass-border) !important;
+        box-shadow:
+            inset 0 1px 0 var(--qm-glass-highlight),
+            0 6px 20px var(--qm-glass-shadow);
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .qm-root[data-layout='mobile'] :is(.qm-header > .qm-round, .qm-side-actions, .qm-entry, .qm-action-panel) {
+        background: var(--qm-surface) !important;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        border-color: var(--qm-border-strong) !important;
+    }
 }
