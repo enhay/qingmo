@@ -1,10 +1,16 @@
 <script>
     import { safeURL } from '../views/context.js';
     import { historyPlainText } from '../core/history.js';
+    import { hideCollectionTag } from '../core/render.js';
     import Button from './Button.svelte';
     let { memo, t, onmenu, onimage } = $props();
     let images = $derived(memo.images.filter(path => safeURL(path, true)));
-    let excerpt = $derived(historyPlainText(memo.dom, document));
+    let excerpt = $derived.by(() => {
+        const template = document.createElement('template');
+        template.innerHTML = memo.dom;
+        hideCollectionTag(template.content);
+        return historyPlainText(template.innerHTML, document);
+    });
     let date = $derived(String(memo.created || ''));
 </script>
 

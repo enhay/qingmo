@@ -1,3 +1,5 @@
+import { COLLECT_TAG } from './data.js';
+
 export function safeHTML(html) {
     const template = document.createElement('template');
     template.innerHTML = html;
@@ -95,3 +97,21 @@ export function renderBlockDOM(dom) {
 const FORMAT_TYPES = new Set(['strong', 'em', 'u', 's', 'mark', 'sup', 'sub', 'kbd', 'text', 'a']);
 const escapeHTML = text =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// Only change the detached preview tree; the collection marker must survive editing.
+export function hideCollectionTag(element, tags = []) {
+    for (const node of element.querySelectorAll('[data-type~="tag"],em')) {
+        if (node.closest('pre,code,[data-type="NodeCodeBlock"]')) continue;
+        const text = node.textContent.replace(/[\u2060\u200b]/g, '');
+        if (node.tagName === 'EM' && (!tags.includes(COLLECT_TAG) || text !== '#' + COLLECT_TAG + '#')) continue;
+        if (text.replace(/^#|#$/g, '') !== COLLECT_TAG) continue;
+        const paragraph = node.closest('p,[data-type="NodeParagraph"]');
+        node.remove();
+        if (
+            paragraph &&
+            !paragraph.textContent.replace(/[\u2060\u200b]/g, '').trim() &&
+            !paragraph.querySelector('img,audio,video,iframe,[data-type="img"], [data-type="block-ref"]')
+        )
+            paragraph.remove();
+    }
+}

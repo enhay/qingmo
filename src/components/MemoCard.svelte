@@ -1,7 +1,8 @@
 <script>
     import { tick } from 'svelte';
-    import { parseMemoMarkdown } from '../core/data.js';
+    import { COLLECT_TAG, parseMemoMarkdown } from '../core/data.js';
     import { safeURL } from '../views/context.js';
+    import { hideCollectionTag } from '../core/render.js';
     import Button from './Button.svelte';
     import Icon from './Icon.svelte';
     import AudioPlayer from './AudioPlayer.svelte';
@@ -35,6 +36,7 @@
         if (!renderMarkdown) return { html: '', hasTags: false, audio: [] };
         const template = document.createElement('template');
         template.innerHTML = renderBlockDOM ? renderBlockDOM(memo.dom) : renderMarkdown(parsed.text);
+        hideCollectionTag(template.content, memo.tags || []);
         template.content.querySelectorAll('a').forEach(a => {
             const href = safeURL(a.getAttribute('href'));
             if (href) {
@@ -185,8 +187,10 @@
             onclick={() => (collapsed = !collapsed)}
         />{/if}
     {#if memo.type === 'd' || !rendered.hasTags}<div class="qm-card-tags">
-            {#each memo.tags || [] as tag}<button type="button" class="qm-inline-tag" onclick={() => choose({ tag })}
-                    >#{tag}</button
+            {#each (memo.tags || []).filter(tag => tag !== COLLECT_TAG) as tag}<button
+                    type="button"
+                    class="qm-inline-tag"
+                    onclick={() => choose({ tag })}>#{tag}</button
                 >{/each}
         </div>{/if}
     <div class="qm-images">
