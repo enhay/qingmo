@@ -2005,14 +2005,20 @@
 .qm-root[data-layout='mobile'] .qm-card .qm-inline-tag {
     background: transparent !important;
     color: var(--qm-text-secondary) !important;
-    padding: 0 2px !important;
+    padding: 0 !important;
+    text-align: left;
 }
 .qm-root[data-layout='mobile'] .qm-card .qm-body a[href^='siyuan://blocks/']:not(.qm-reference) {
     color: var(--qm-text-secondary);
     text-decoration: underline dotted;
     text-underline-offset: 3px;
 }
+.qm-root[data-layout='mobile'] .qm-card .qm-body a.qm-reference {
+    padding-left: 6px;
+}
 .qm-root[data-layout='mobile'] .qm-card .qm-reference-count {
+    justify-content: flex-start;
+    text-align: left;
     margin-top: 4px;
     color: var(--qm-text-secondary);
     font-size: 12px;
