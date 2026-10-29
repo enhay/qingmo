@@ -238,6 +238,7 @@
   "pinned": "已置顶",
   "unpinned": "已取消置顶",
   "pinFailed": "没有保存成功",
+  "moreActions": "更多",
   "copyLink": "复制链接",
   "linkCopied": "已复制链接",
   "continueReference": "引用续写",
