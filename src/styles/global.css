@@ -2010,6 +2010,11 @@
     color: var(--qm-text-secondary);
     text-decoration: none;
 }
+.qm-root[data-layout='desktop'] .qm-card .qm-body a.qm-reference {
+    padding: 2px 6px;
+    font-size: 12px;
+    line-height: 18px;
+}
 .qm-root[data-layout='mobile'] .qm-card .qm-body {
     font-size: 14px;
     line-height: 24px;

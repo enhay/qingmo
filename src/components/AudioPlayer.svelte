@@ -82,4 +82,28 @@
     .qm-audio-player > span:last-child {
         overflow-wrap: anywhere;
     }
+    :global(.qm-root[data-layout='desktop']) .qm-audio-player {
+        position: relative;
+        isolation: isolate;
+        background: transparent;
+        gap: 6px;
+        padding: 0 4px;
+        margin: 4px 0;
+    }
+    :global(.qm-root[data-layout='desktop']) .qm-audio-player::before {
+        content: '';
+        position: absolute;
+        inset: 6px 0;
+        z-index: -1;
+        border-radius: 6px;
+        background: var(--qm-bg);
+        pointer-events: none;
+    }
+    :global(.qm-root[data-layout='desktop']) .qm-audio-player :global(button svg) {
+        width: 16px;
+        height: 16px;
+    }
+    :global(.qm-root[data-layout='desktop']) .qm-audio-wave {
+        transform: scaleY(0.65);
+    }
 </style>
