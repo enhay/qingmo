@@ -79,7 +79,7 @@ export default class QingMoPlugin extends Plugin {
         this.addDock({
             type: 'qingmo',
             config: {
-                position: 'RightTop',
+                position: this.mobile ? 'LeftTop' : 'RightTop',
                 size: { width: 380, height: 0 },
                 icon: 'iconQingMo',
                 title: this.t('pluginTitle')
