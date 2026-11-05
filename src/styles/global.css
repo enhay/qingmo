@@ -2122,6 +2122,9 @@
     height: 90%;
     border-radius: 16px;
 }
+.qm-root[data-layout='mobile'] .qm-modal-backdrop:has(> .qm-settings-dialog) {
+    padding-bottom: calc(16px + var(--qm-keyboard));
+}
 .qm-scope-dialog .qm-dialog-heading {
     justify-content: center;
     position: relative;

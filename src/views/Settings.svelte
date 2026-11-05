@@ -131,7 +131,14 @@
 </script>
 
 <svelte:window onresize={() => (infoOpen = false)} />
-<form class="qm-settings" class:qm-settings-review={review} onsubmit={save}>
+<form
+    class="qm-settings"
+    class:qm-settings-review={review}
+    onsubmit={save}
+    onpointerdown={e => {
+        if (infoOpen && !infoRoot.contains(e.target)) infoOpen = false;
+    }}
+>
     {#if !review}<aside class="qm-settings-nav">
             <div class="qm-settings-caption">{t('settings')}</div>
             <div role="tablist" aria-orientation="vertical" tabindex="-1" aria-label={t('settings')} onkeydown={tabKey}>
@@ -146,12 +153,12 @@
                         onclick={() => switchTab(key)}><Icon name={icon} /><span>{t(label)}</span></button
                     >{/each}
             </div>
-        </aside>{/if}
+        </aside>
+        <header class="qm-settings-heading">
+            <h2>{t(tab === 'general' ? 'settingsGeneral' : 'settingsTranscription')}</h2>
+            <Button label={t('closeDialog')} icon="close" onclick={onclose} />
+        </header>{/if}
     <div class="qm-settings-main">
-        {#if !review}<header class="qm-settings-heading">
-                <h2>{t(tab === 'general' ? 'settingsGeneral' : 'settingsTranscription')}</h2>
-                <Button label={t('closeDialog')} icon="close" onclick={onclose} />
-            </header>{/if}
         <div class="qm-settings-content" onscroll={() => (infoOpen = false)}>
             {#if first}<p class="qm-setting-note">{t('chooseNotebook')}</p>{/if}
             {#if review}<label
@@ -316,6 +323,7 @@
     .qm-settings {
         display: grid;
         grid-template-columns: 180px minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
         height: 100%;
         min-height: 0;
     }
@@ -323,6 +331,7 @@
         display: block;
     }
     .qm-settings-nav {
+        grid-row: 1 / -1;
         padding: 24px 12px;
         background: var(--qm-surface);
         border-right: 1px solid var(--qm-border);
@@ -367,6 +376,7 @@
         outline-offset: 2px;
     }
     .qm-settings-main {
+        grid-column: 2;
         position: relative;
         min-width: 0;
         min-height: 0;
@@ -374,6 +384,7 @@
         flex-direction: column;
     }
     .qm-settings-heading {
+        grid-column: 2;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -572,15 +583,31 @@
         color: var(--qm-text-secondary);
     }
     :global(.qm-root[data-layout='mobile']) .qm-settings {
-        grid-template-columns: 96px minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto minmax(0, 1fr);
     }
     :global(.qm-root[data-layout='mobile']) .qm-settings-nav {
-        padding: 16px 8px;
+        display: contents;
     }
     :global(.qm-root[data-layout='mobile']) .qm-settings-caption {
-        padding: 4px 8px 20px;
+        grid-area: 1 / 1;
+        align-self: center;
+        padding: 12px 16px;
+        color: var(--qm-text);
+        font-size: 18px;
+        font-weight: 600;
+    }
+    :global(.qm-root[data-layout='mobile']) .qm-settings-nav [role='tablist'] {
+        grid-area: 2 / 1 / 3 / -1;
+        flex-direction: row;
+        gap: 0;
+        margin: 0 16px 8px;
+        border-radius: 8px;
+        background: var(--qm-fill);
     }
     :global(.qm-root[data-layout='mobile']) .qm-settings-nav button {
+        flex: 1;
+        justify-content: center;
         gap: 6px;
         padding: 0 8px;
         font-size: 14px;
@@ -590,23 +617,35 @@
         height: 16px;
     }
     :global(.qm-root[data-layout='mobile']) .qm-settings-heading {
-        padding: 12px;
+        grid-area: 1 / 2;
+        padding: 0 8px 0 0;
     }
     :global(.qm-root[data-layout='mobile']) .qm-settings-heading h2 {
-        font-size: 18px;
+        display: none;
+    }
+    :global(.qm-root[data-layout='mobile']) .qm-settings-main {
+        grid-area: 3 / 1 / 4 / -1;
     }
     :global(.qm-root[data-layout='mobile']) .qm-settings-content {
-        padding: 0 12px 12px;
+        padding: 0 16px 12px;
     }
     :global(.qm-root[data-layout='mobile']) .qm-setting-row:not(.qm-setting-switch) {
         align-items: stretch;
         flex-direction: column;
-        gap: 4px;
+        gap: 6px;
+        padding: 8px 16px;
     }
     :global(.qm-root[data-layout='mobile']) .qm-setting-row input:not([type='checkbox']),
     :global(.qm-root[data-layout='mobile']) .qm-setting-row select {
         width: 100%;
+        background: var(--qm-bg);
+        border-color: var(--qm-border-strong);
+        color: var(--qm-text);
         text-align: left;
+    }
+    :global(.qm-root[data-layout='mobile']) .qm-setting-row input:focus,
+    :global(.qm-root[data-layout='mobile']) .qm-setting-row select:focus {
+        border-color: var(--qm-brand);
     }
     :global(.qm-root[data-layout='mobile']) .qm-setting-row > span {
         flex-shrink: 1;
@@ -615,13 +654,8 @@
         gap: 12px;
         font-size: 14px;
     }
-    :global(.qm-root[data-layout='mobile']) .qm-credential-value {
-        flex-wrap: wrap;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-credential-value input {
-        flex-basis: 100%;
-    }
     :global(.qm-root[data-layout='mobile']) .qm-settings-footer {
-        padding: 12px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--qm-border);
     }
 </style>
