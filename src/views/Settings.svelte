@@ -34,8 +34,7 @@
             infoOpen = false;
         }
     }
-    let editing = $state({}),
-        testing = $state(false),
+    let testing = $state(false),
         testResult = $state(''),
         testController;
     let books = $state([]),
@@ -235,23 +234,16 @@
                                     >{key === 'tencentSecretId' ? 'SecretId' : 'SecretKey'}</span
                                 >
                                 <div class="qm-credential-value">
-                                    {#if initial[key] && !editing[key]}<span>{'••••••••' + initial[key].slice(-4)}</span
-                                        ><Button
-                                            label={t('modifyCredential')}
-                                            onclick={() => {
-                                                editing[key] = true;
-                                                draft[key] = '';
-                                                testResult = '';
-                                            }}
-                                        />{:else}<input
-                                            aria-label={key === 'tencentSecretId' ? 'SecretId' : 'SecretKey'}
-                                            type={key === 'tencentSecretKey' ? 'password' : 'text'}
-                                            autocomplete="off"
-                                            bind:value={draft[key]}
-                                        />{/if}<Button
+                                    <input
+                                        aria-label={key === 'tencentSecretId' ? 'SecretId' : 'SecretKey'}
+                                        type="text"
+                                        autocomplete="off"
+                                        autocapitalize="off"
+                                        spellcheck="false"
+                                        bind:value={draft[key]}
+                                    /><Button
                                         label={t('clearCredential')}
                                         onclick={() => {
-                                            editing[key] = true;
                                             draft[key] = '';
                                             testResult = '';
                                         }}
@@ -505,12 +497,6 @@
         width: auto;
         margin: 0;
         background: transparent;
-    }
-    .qm-credential-value > span {
-        flex: 1;
-        min-width: 0;
-        overflow-wrap: anywhere;
-        color: var(--qm-text-secondary);
     }
     .qm-credential :global(button) {
         color: var(--qm-link);
