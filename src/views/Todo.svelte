@@ -27,17 +27,24 @@
         more = $state(false);
     let picking = $state(false),
         candidates = $state([]),
+        pickLoading = $state(false),
+        pickError = $state(''),
         pickQuery = $state(''),
         pickMore = $state(false),
         dragging = $state(null);
     async function pick(reset = true) {
+        if (pickLoading) return;
+        picking = true;
+        pickLoading = true;
+        pickError = '';
         try {
             const result = await repository.list({ keyword: pickQuery, offset: reset ? 0 : candidates.length });
             candidates = reset ? result.items : candidates.concat(result.items);
             pickMore = result.hasMore;
-            picking = true;
         } catch {
-            error = t('noteDetailsFailed');
+            pickError = t('noteDetailsFailed');
+        } finally {
+            pickLoading = false;
         }
     }
     async function move(index) {
@@ -73,6 +80,10 @@
         }
     }
     onMount(refresh);
+    export function showQuadrant(index) {
+        selected = index;
+        completed = false;
+    }
     export function handleBack() {
         if (more) {
             more = false;
@@ -135,7 +146,10 @@
             />
         </div>
     </header>
-    {#if error}<p role="alert">{error}</p>{/if}
+    {#if error}<div class="qm-todo-error">
+            <p role="alert">{error}</p>
+            <Button label={t('retry')} onclick={refresh} />
+        </div>{/if}
     <div class:qm-quadrant-expanded={selected >= 0} class="qm-quadrants">
         {#each QUADRANTS as name, index}
             {#if selected < 0 || selected === index}<div
@@ -226,8 +240,10 @@
                     class="qm-dialog-action"
                     label={t('openTodoDatabase')}
                     icon="exit"
-                    onclick={() => openBlock(shared.settings.todoDatabase.docID)}
-                    ><span>{t('openTodoDatabase')}</span></Button
+                    onclick={() => {
+                        more = false;
+                        openBlock(shared.settings.todoDatabase.docID);
+                    }}><span>{t('openTodoDatabase')}</span></Button
                 >{/if}
         </Dialog>{/if}
     {#if picking}<Dialog
@@ -243,17 +259,26 @@
                     pick();
                 }}
             >
-                <input aria-label={t('search')} bind:value={pickQuery} /><Button
+                <input placeholder={t('todoSearchNotes')} aria-label={t('search')} bind:value={pickQuery} /><Button
                     label={t('search')}
+                    disabled={pickLoading}
                     onclick={() => pick()}
                 />
             </form>
+            {#if pickLoading}<p role="status">{t('loading')}</p>{:else if pickError}<p role="alert">{pickError}</p>
+                <Button label={t('retry')} onclick={() => pick()} />{:else if !candidates.length}<p role="status">
+                    {t('todoNoNotes')}
+                </p>{/if}
             {#each candidates as memo}<Button
                     label={summary(memo.content || memo.source)}
                     onclick={() => {
                         picking = false;
                         ondetails(memo);
                     }}
-                />{/each}{#if pickMore}<Button label={t('loadMore')} onclick={() => pick(false)} />{/if}
+                />{/each}{#if pickMore}<Button
+                    disabled={pickLoading}
+                    label={t('loadMore')}
+                    onclick={() => pick(false)}
+                />{/if}
         </Dialog>{/if}
 </section>

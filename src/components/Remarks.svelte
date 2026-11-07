@@ -8,6 +8,7 @@
     let remarks = $state([]),
         busy = $state(false),
         error = $state(''),
+        saved = $state(false),
         loaded = $state(false);
     let request = 0,
         draftTimer;
@@ -37,6 +38,7 @@
         }
     }
     function draftInput(event) {
+        saved = false;
         clearTimeout(draftTimer);
         shared.setRemarkDraft(memoId, event.currentTarget.value);
         draftTimer = setTimeout(persistDraft, 300);
@@ -75,6 +77,7 @@
             persistDraft();
             await load();
             await onchange();
+            saved = true;
         } catch {
             persistDraft();
             error = t('remarkSaveFailed');
@@ -84,7 +87,11 @@
     }
 </script>
 
-<section class="qm-remarks-section" data-state={loaded ? 'ready' : 'loading'} aria-label={t('remarks')}>
+<section
+    class="qm-remarks-section"
+    data-state={busy ? 'saving' : error ? 'error' : loaded ? 'ready' : 'loading'}
+    aria-label={t('remarks')}
+>
     {#if error}<p role="alert">{error}</p>
         <Button label={t('retry')} onclick={load} />{/if}
     <div class="qm-remarks">
@@ -98,9 +105,20 @@
                 />
             </div>{/each}
     </div>
-    <label
-        >{t('addRemark')}<textarea oninput={draftInput} value={text} disabled={busy || !loaded} rows="3"
-        ></textarea></label
-    >
-    <Button label={t('addRemark')} disabled={busy || !loaded || !text.trim()} onclick={add} />
+    <textarea
+        aria-label={t('addRemark')}
+        placeholder={t('remarkPlaceholder')}
+        oninput={draftInput}
+        value={text}
+        disabled={busy || !loaded}
+        rows="2"></textarea>
+    <div class="qm-remark-submit">
+        <span role="status">{saved ? t('remarkAdded') : ''}</span>
+        <Button
+            class="qm-remark-save"
+            label={t(busy ? 'saving' : 'addRemark')}
+            disabled={busy || !loaded || !text.trim()}
+            onclick={add}
+        />
+    </div>
 </section>

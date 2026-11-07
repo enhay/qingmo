@@ -4,6 +4,7 @@
     import { audioErrorCode } from '../core/transcription.js';
     import { parseMemoMarkdown, lastYearToday } from '../core/data.js';
     import Todo from './Todo.svelte';
+    import { QUADRANTS } from '../core/todo.js';
     import NoteDetails from '../components/NoteDetails.svelte';
     import Sidebar from './Sidebar.svelte';
     import Composer from './Composer.svelte';
@@ -64,6 +65,7 @@
         hasMore = $state(false),
         status = $state(''),
         notice = $state(''),
+        taskResult = $state(''),
         searchValue = $state(''),
         historyState = $state('loading'),
         historySelected = $state(false),
@@ -77,6 +79,7 @@
     let serial = 0,
         dead = false,
         searchTimer,
+        taskResultTimer,
         restoreFocus,
         dialogRestoreFocus,
         pointerUsed = false,
@@ -97,6 +100,14 @@
             ['source', filter.source === 'all' ? '' : t(filter.source === 'native' ? 'sourceNative' : 'sourceExternal')]
         ].filter(([, label]) => label)
     );
+    function taskSaved(key) {
+        closeDialog();
+        taskResult = t(key);
+        clearTimeout(taskResultTimer);
+        taskResultTimer = setTimeout(() => {
+            taskResult = '';
+        }, 3500);
+    }
     function notify(key) {
         status = t(key);
         notice = /Failed|Unavailable|audioError_|finishDraftFirst/.test(key) ? t(key) : '';
@@ -284,6 +295,12 @@
         composer?.flushDraft();
         reviewMode = next;
         sideOpen = false;
+    }
+    async function goToTodo(quadrant) {
+        closeDialog();
+        openReview('todo');
+        await tick();
+        review?.showQuadrant(quadrant);
     }
     function closeReview() {
         insight = null;
@@ -486,6 +503,7 @@
         applyLayout();
         refresh();
         return () => {
+            clearTimeout(taskResultTimer);
             beforeDestroy();
             resize?.disconnect();
             doc.removeEventListener('visibilitychange', foreground);
@@ -763,6 +781,7 @@
             onsettings={showSettings}
         />
     </div>
+    <div class="qm-notice qm-task-result" role="status" hidden={!taskResult}>{taskResult}</div>
     <div class="qm-notice" role="alert" hidden={!notice}>{notice}</div>
     {#if modal}{#key modal.type + ':' + (modal.section || '') + ':' + (modal.memo?.id || '')}
             <Dialog
@@ -775,17 +794,19 @@
                 anchor={modal.anchor}
                 point={modal.point}
                 {root}
-                class={modal.type === 'history'
-                    ? 'qm-history'
-                    : modal.type === 'list'
-                      ? 'qm-list-menu'
-                      : modal.type === 'image'
-                        ? 'qm-image-viewer'
-                        : modal.type === 'reviewSettings'
-                          ? 'qm-scope-dialog'
-                          : modal.type === 'settings'
-                            ? 'qm-settings-dialog'
-                            : ''}
+                class={modal.type === 'noteDetails' || modal.type === 'todoAdded'
+                    ? 'qm-task-dialog'
+                    : modal.type === 'history'
+                      ? 'qm-history'
+                      : modal.type === 'list'
+                        ? 'qm-list-menu'
+                        : modal.type === 'image'
+                          ? 'qm-image-viewer'
+                          : modal.type === 'reviewSettings'
+                            ? 'qm-scope-dialog'
+                            : modal.type === 'settings'
+                              ? 'qm-settings-dialog'
+                              : ''}
                 state={modal.type === 'history' ? historyState : undefined}
                 selected={historySelected}
             >
@@ -861,6 +882,9 @@
                         memo={modal.memo}
                         onchange={refresh}
                         onsettings={showSettings}
+                        onadded={quadrant => setModal({ type: 'todoAdded', label: 'todoAdded', quadrant })}
+                        onsaved={() => taskSaved('todoSaved')}
+                        onremoved={() => taskSaved('todoRemoved')}
                         onedit={() => {
                             const selected = modal.memo;
                             closeDialog();
@@ -868,6 +892,14 @@
                             else openBlock(selected.id);
                         }}
                     />
+                {:else if modal.type === 'todoAdded'}
+                    <div class="qm-todo-added" data-state="saved">
+                        <p>{t('todoGoPrompt', { quadrant: QUADRANTS[modal.quadrant] })}</p>
+                        <div class="qm-confirm-actions">
+                            <Button label={t('closeDialog')} onclick={closeDialog} />
+                            <Button class="qm-primary" label={t('todoGo')} onclick={() => goToTodo(modal.quadrant)} />
+                        </div>
+                    </div>
                 {:else if modal.type === 'memo'}{@const memo = modal.memo}
                     {@const primary = layout === 'desktop' || modal.section !== 'more'}
                     {@const secondary = layout === 'desktop' || modal.section === 'more'}

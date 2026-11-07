@@ -345,5 +345,15 @@
   "untitledNote": "未命名笔记",
   "remarkDraftUnavailable": "本机草稿暂时不可用，请先保存备注",
   "todoChooseQuadrant": "选择象限",
-  "todoReadUnavailable": "暂时无法读取"
+  "todoReadUnavailable": "暂时无法读取",
+  "todoAdded": "已加入待办",
+  "todoGoPrompt": "已加入「{quadrant}」，现在前往查看吗？",
+  "todoGo": "前往四象限",
+  "todoSaved": "任务已保存",
+  "todoRemoved": "已移出待办，原笔记和备注已保留",
+  "remarkPlaceholder": "记录进展或补充说明…",
+  "remarkAdded": "备注已添加",
+  "todoSearchNotes": "搜索要加入的笔记",
+  "todoNoNotes": "没有找到笔记",
+  "saving": "正在保存…"
 }
