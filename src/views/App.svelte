@@ -882,7 +882,7 @@
                             ><span>{t('copyLink')}</span></Button
                         >
                     {/if}
-                    {#if primary}<div class="qm-action-separator"></div>
+                    {#if primary}{#if layout === 'desktop'}<div class="qm-action-separator"></div>{/if}
                         <Button
                             label={t(memo.pinned ? 'unpin' : 'pin')}
                             icon="pin"
@@ -930,14 +930,6 @@
                                 openBlock(id);
                             }}><span>{t('openNative')}</span></Button
                         >
-                        <div class="qm-action-separator"></div>
-                        <Button
-                            label={t(memo.external ? 'removeMemo' : 'delete')}
-                            icon="trash"
-                            class="qm-dialog-action qm-danger"
-                            onclick={() => confirmDelete(memo)}
-                            ><span>{t(memo.external ? 'removeMemo' : 'delete')}</span></Button
-                        >
                     {/if}
                     {#if layout === 'mobile' && primary}
                         <Button
@@ -946,6 +938,16 @@
                             class="qm-dialog-action"
                             aria-expanded={false}
                             onclick={() => (modal.section = 'more')}><span>{t('moreActions')}</span></Button
+                        >
+                    {/if}
+                    {#if primary}
+                        <div class="qm-action-separator"></div>
+                        <Button
+                            label={t(memo.external ? 'removeMemo' : 'delete')}
+                            icon="trash"
+                            class="qm-dialog-action qm-danger"
+                            onclick={() => confirmDelete(memo)}
+                            ><span>{t(memo.external ? 'removeMemo' : 'delete')}</span></Button
                         >
                     {/if}
                 {:else if modal.type === 'delete'}{@const memo = modal.memo}

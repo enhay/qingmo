@@ -722,6 +722,24 @@
     background: var(--qm-border);
     margin: 5px 6px;
 }
+/* Keep mobile menu rows together without reducing their touch targets. */
+.qm-root[data-layout='mobile'] .qm-action-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 4px;
+}
+.qm-root[data-layout='mobile'] .qm-action-panel .qm-dialog-action {
+    height: 44px;
+    margin: 0;
+    gap: 8px;
+    padding: 0 8px !important;
+    line-height: 20px;
+}
+.qm-root[data-layout='mobile'] .qm-action-separator {
+    flex-shrink: 0;
+    margin: 2px 6px;
+}
 .qm-root .qm-card .qm-document-title {
     display: block;
     width: 100%;
