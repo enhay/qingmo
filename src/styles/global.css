@@ -2501,6 +2501,10 @@
     overflow: auto;
     color: var(--qm-text-secondary);
 }
+.qm-detail-preview img,
+.qm-detail-preview audio {
+    max-width: 100%;
+}
 .qm-remark {
     padding: 8px 0;
     border-bottom: 1px solid var(--qm-border);

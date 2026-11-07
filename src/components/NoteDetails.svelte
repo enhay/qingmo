@@ -2,11 +2,22 @@
     import { getContext, onMount } from 'svelte';
     import { CONTEXT } from '../views/context.js';
     import { QUADRANTS } from '../core/todo.js';
+    import { parseMemoMarkdown } from '../core/data.js';
+    import { hideCollectionTag } from '../core/render.js';
     import Button from './Button.svelte';
     import Remarks from './Remarks.svelte';
     const { options, shared } = getContext(CONTEXT),
         { todos, t } = options;
     let { memo, onchange = () => {}, onsettings = () => {}, onedit = () => options.openBlock(memo.id) } = $props();
+    const preview = $derived.by(() => {
+        const template = options.container.ownerDocument.createElement('template');
+        template.innerHTML =
+            memo.dom && options.renderBlockDOM
+                ? options.renderBlockDOM(memo.dom)
+                : options.renderMarkdown(parseMemoMarkdown(memo.markdown || '').text);
+        hideCollectionTag(template.content, memo.tags || []);
+        return template.innerHTML;
+    });
     let task = $state(null),
         quadrant = $state(''),
         due = $state(''),
@@ -48,7 +59,7 @@
 </script>
 
 <div class="qm-note-details" data-state={error ? 'error' : loaded ? 'ready' : 'loading'}>
-    <p class="qm-detail-preview">{memo.content || memo.source || ''}</p>
+    <div class="qm-body qm-detail-preview">{@html preview}</div>
     <div class="qm-note-actions">
         <Button
             label={t(memo.type === 'p' || memo.type === 's' ? 'edit' : 'nativeEdit')}
