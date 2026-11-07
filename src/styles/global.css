@@ -2475,7 +2475,6 @@
     margin: 16px 0 0;
     min-width: 0;
 }
-.qm-note-details legend,
 .qm-detail-remarks summary {
     padding: 0;
     margin: 0 0 8px;
@@ -2738,16 +2737,6 @@
 
 .qm-modal-backdrop.qm-avoid-keyboard {
     bottom: var(--qm-keyboard);
-}
-
-.qm-note-actions {
-    display: flex;
-    gap: 12px;
-}
-.qm-note-actions .qm-button {
-    display: flex;
-    align-items: center;
-    gap: 4px;
 }
 
 .qm-task-result {

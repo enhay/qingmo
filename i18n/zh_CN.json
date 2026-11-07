@@ -344,7 +344,6 @@
   "remarkSaveFailed": "备注保存失败，输入内容已保留",
   "untitledNote": "未命名笔记",
   "remarkDraftUnavailable": "本机草稿暂时不可用，请先保存备注",
-  "todoChooseQuadrant": "选择象限",
   "todoReadUnavailable": "暂时无法读取",
   "todoAdded": "已加入待办",
   "todoGoPrompt": "已加入「{quadrant}」，现在前往查看吗？",

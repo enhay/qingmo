@@ -14,8 +14,7 @@
         onsettings = () => {},
         onadded = () => {},
         onsaved = () => {},
-        onremoved = () => {},
-        onedit = () => options.openBlock(memo.id)
+        onremoved = () => {}
     } = $props();
     const preview = $derived.by(() => {
         const template = options.container.ownerDocument.createElement('template');
@@ -27,7 +26,7 @@
         return template.innerHTML;
     });
     let task = $state(null),
-        quadrant = $state(''),
+        quadrant = $state(3),
         due = $state(''),
         done = $state(false),
         busy = $state(false),
@@ -41,7 +40,7 @@
         error = '';
         try {
             task = (await todos.list()).find(x => x.noteId === memo.id) || null;
-            quadrant = task?.quadrant >= 0 ? task.quadrant : '';
+            quadrant = task?.quadrant >= 0 ? task.quadrant : 3;
             due = task?.due || '';
             done = task?.done || false;
             loaded = true;
@@ -77,28 +76,14 @@
     data-state={busy ? 'saving' : error ? 'error' : loaded ? 'ready' : 'loading'}
 >
     <div class="qm-body qm-detail-preview">{@html preview}</div>
-    <div class="qm-note-actions">
-        <Button
-            label={t(memo.type === 'p' || memo.type === 's' ? 'edit' : 'nativeEdit')}
-            icon="edit"
-            onclick={onedit}
-        />{#if memo.type === 'p' || memo.type === 's'}<Button
-                label={t('openNative')}
-                icon="exit"
-                onclick={() => options.openBlock(memo.id)}
-            />{/if}
-    </div>
     {#if error}<p role="alert">{error}</p>
         <Button label={t('retry')} onclick={load} />{/if}
-    <fieldset disabled={busy || !loaded}>
-        <legend>{t('todo')}</legend>
+    <fieldset aria-label={t('todo')} disabled={busy || !loaded}>
         {#if !loaded && !error}<p role="status">{t('loading')}</p>{/if}
         {#if !shared.settings.notebook}<Button label={t('chooseNotebook')} onclick={onsettings} />{/if}
         <label class="qm-task-field"
             ><span>{t('todoQuadrant')}</span><select bind:value={quadrant}
-                ><option value="" disabled>{t('todoChooseQuadrant')}</option>{#each QUADRANTS as name, i}<option
-                        value={i}>{name}</option
-                    >{/each}</select
+                >{#each QUADRANTS as name, i}<option value={i}>{name}</option>{/each}</select
             ></label
         >
         <label class="qm-task-field"><span>{t('todoDue')}</span><input type="date" bind:value={due} /></label>

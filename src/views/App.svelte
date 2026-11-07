@@ -887,12 +887,6 @@
                         onadded={quadrant => setModal({ type: 'todoAdded', label: 'todoAdded', quadrant })}
                         onsaved={() => taskSaved('todoSaved')}
                         onremoved={() => taskSaved('todoRemoved')}
-                        onedit={() => {
-                            const selected = modal.memo;
-                            closeDialog();
-                            if (selected.type === 'p' || selected.type === 's') compose(selected);
-                            else openBlock(selected.id);
-                        }}
                     />
                 {:else if modal.type === 'todoAdded'}
                     <div class="qm-todo-added" data-state="saved">
