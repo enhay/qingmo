@@ -8,6 +8,7 @@ import { createInsights } from './state/insights.svelte.js';
 import { createEditor } from './editor/editor.js';
 import { transcribeAudio } from './core/transcription.js';
 import { MemoHistory } from './core/history.js';
+import { TodoRepository } from './core/todo.js';
 import { createView } from './views/mount.js';
 
 import { safeHTML, renderBlockDOM } from './core/render.js';
@@ -46,6 +47,18 @@ export default class QingMoPlugin extends Plugin {
             },
             onSaved: () => this.refreshViews?.()
         });
+        const pluginSettings = this.shared;
+        this.todos = new TodoRepository(
+            this.request,
+            {
+                get value() {
+                    return pluginSettings.settings;
+                },
+                save: patch => this.shared.saveSettings(patch)
+            },
+            () => window.Lute.NewNodeID(),
+            ids => this.repository.readBlocks(ids)
+        );
         this.insights = createInsights({
             repository: this.repository,
             request: this.request,
@@ -175,6 +188,8 @@ export default class QingMoPlugin extends Plugin {
             container,
             request: this.request,
             insights: this.insights,
+            todos: this.todos,
+            onNotesChanged: () => this.refreshViews(),
             nativeMobile: this.mobile,
             previewReference: (id, event) => {
                 const config = window.siyuan.config.editor;

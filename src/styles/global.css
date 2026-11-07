@@ -2326,3 +2326,329 @@
 .qm-root[data-layout='mobile'] .qm-card .qm-expand + .qm-audio-player {
     margin-top: 4px;
 }
+
+.qm-todo {
+    position: relative;
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--qm-todo-bg);
+}
+.qm-todo > header {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) 88px;
+    align-items: center;
+    padding: 8px 12px;
+}
+.qm-todo > header h2 {
+    font-size: 18px;
+    margin: 0;
+}
+.qm-quadrants {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+    padding: 4px 12px 12px;
+}
+.qm-quadrant {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--qm-surface);
+    border-radius: 16px;
+    padding: 0 10px 8px;
+}
+.qm-quadrant-title {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    text-align: left;
+    font-size: 13px !important;
+    font-weight: 600;
+    color: var(--qm-task-color) !important;
+}
+.qm-quadrant-title > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    width: 17px;
+    height: 17px;
+    background: var(--qm-task-color);
+    color: var(--qm-on-brand);
+    font-size: 11px;
+}
+.qm-quadrant-items {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+.qm-quadrant-empty {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    font-size: 13px;
+    color: var(--qm-text-secondary);
+}
+.qm-task-row {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    min-height: 44px;
+}
+
+.qm-task-title {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 0 !important;
+    font-size: 14px !important;
+}
+.qm-task-title > span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.qm-task-title small {
+    font-size: 12px;
+    color: var(--qm-link);
+}
+.qm-task-title small[data-state='overdue'] {
+    color: var(--qm-danger);
+}
+.qm-quadrant-expanded {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+}
+[data-quadrant='0'] {
+    --qm-task-color: var(--qm-task-red);
+}
+[data-quadrant='1'] {
+    --qm-task-color: var(--qm-task-yellow);
+}
+[data-quadrant='2'] {
+    --qm-task-color: var(--qm-task-blue);
+}
+[data-quadrant='3'] {
+    --qm-task-color: var(--qm-task-gray);
+}
+.qm-root .qm-task-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--qm-task-color);
+    min-width: 44px;
+}
+.qm-task-flag svg {
+    width: 15px;
+    height: 15px;
+}
+.qm-task-flag small {
+    color: var(--qm-text-secondary);
+    font-size: 12px;
+}
+.qm-task-flag[data-state='done'] {
+    opacity: 0.6;
+}
+.qm-task-flag[data-state='overdue'] small {
+    color: var(--qm-danger);
+}
+.qm-note-details fieldset {
+    border: 0;
+    padding: 0;
+    margin: 16px 0;
+}
+.qm-note-details label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0;
+}
+.qm-note-details select,
+.qm-note-details input[type='date'],
+.qm-note-details textarea {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--qm-border-strong);
+    border-radius: 8px;
+    padding: 8px;
+    background: var(--qm-surface);
+    color: var(--qm-text);
+    min-height: 44px;
+}
+.qm-date-shortcuts {
+    display: flex;
+    gap: 8px;
+}
+.qm-date-shortcuts button {
+    padding: 0 8px;
+}
+.qm-detail-preview {
+    max-height: 96px;
+    overflow: auto;
+    color: var(--qm-text-secondary);
+}
+.qm-remark {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--qm-border);
+    overflow-wrap: anywhere;
+}
+.qm-root .qm-remark-entry {
+    font-size: 12px;
+    color: var(--qm-text-secondary);
+}
+.qm-quadrant[data-quadrant='3'] {
+    --qm-task-color: var(--qm-task-green);
+}
+.qm-task-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+}
+.qm-task-check input {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--qm-task-color);
+}
+.qm-todo-add {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--qm-todo-accent) !important;
+    color: var(--qm-on-brand) !important;
+    box-shadow: var(--qm-todo-shadow);
+}
+.qm-todo-picker {
+    width: 100%;
+    max-width: 420px;
+    padding: 16px;
+    background: var(--qm-surface);
+    border: 1px solid var(--qm-border);
+    border-radius: 16px;
+    overflow: auto;
+    z-index: 1;
+}
+.qm-todo-picker > form {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+}
+.qm-todo-picker > .qm-button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border-bottom: 1px solid var(--qm-border);
+}
+.qm-todo-picker input {
+    min-width: 0;
+    flex: 1;
+    min-height: 44px;
+    background: var(--qm-surface);
+    color: var(--qm-text);
+    border: 1px solid var(--qm-border-strong);
+}
+.qm-remarks-section label {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--qm-text-secondary);
+}
+.qm-remarks-section textarea {
+    width: 100%;
+    min-height: 80px;
+    border: 1px solid var(--qm-border-strong);
+    border-radius: 8px;
+    padding: 8px;
+    background: var(--qm-surface);
+    color: var(--qm-text);
+    resize: vertical;
+}
+.qm-remark p {
+    margin: 4px 0;
+    font-size: 13px;
+    line-height: 22px;
+}
+
+.qm-root {
+    --qm-task-red: #d84356;
+    --qm-task-yellow: #a86a00;
+    --qm-task-yellow-icon: #f7b333;
+    --qm-task-blue: #4265d5;
+    --qm-task-gray: #737373;
+    --qm-task-green: #16866b;
+    --qm-task-color: var(--qm-text-secondary);
+    --qm-todo-bg: #f1f2f6;
+    --qm-todo-accent: #4772ff;
+    --qm-todo-shadow: 0 8px 24px #4772ff30;
+}
+.qm-root[data-qm-theme='dark'] {
+    --qm-task-red: #ff8d9a;
+    --qm-task-yellow: #f4c45c;
+    --qm-task-blue: #9aafff;
+    --qm-task-gray: #b8b8bc;
+    --qm-task-green: #77d7b8;
+    --qm-todo-bg: #191b20;
+}
+.qm-task-flag[data-quadrant='1'] {
+    --qm-task-color: var(--qm-task-yellow-icon);
+}
+.qm-root[data-layout] .qm-task-flag,
+.qm-root[data-layout] .qm-task-title,
+.qm-root .qm-todo .qm-button,
+.qm-root .qm-note-details .qm-button,
+.qm-root .qm-remarks-section .qm-button {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+.qm-task-flag > svg:first-child {
+    fill: currentColor;
+}
+
+.qm-todo > header > .qm-button {
+    justify-self: start;
+    width: 44px;
+}
+.qm-todo > header h2 {
+    text-align: center;
+}
+.qm-todo-tools {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.qm-modal-backdrop.qm-avoid-keyboard {
+    bottom: var(--qm-keyboard);
+}
+
+.qm-note-actions {
+    display: flex;
+    gap: 12px;
+}
+.qm-note-actions .qm-button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}

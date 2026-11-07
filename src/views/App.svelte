@@ -3,6 +3,8 @@
     import { CONTEXT, displayDay, keyboardInset } from './context.js';
     import { audioErrorCode } from '../core/transcription.js';
     import { parseMemoMarkdown, lastYearToday } from '../core/data.js';
+    import Todo from './Todo.svelte';
+    import NoteDetails from '../components/NoteDetails.svelte';
     import Sidebar from './Sidebar.svelte';
     import Composer from './Composer.svelte';
     import Review from './Review.svelte';
@@ -32,7 +34,8 @@
         mode = 'fullscreen',
         shared
     } = options;
-    setContext(CONTEXT, { options, shared });
+    const noteDetails = memo => setModal({ type: 'noteDetails', label: 'remarksAndTodo', memo });
+    setContext(CONTEXT, { options, shared, noteDetails });
     const doc = container.ownerDocument,
         win = doc.defaultView;
     let root = $state(),
@@ -120,7 +123,13 @@
         }
     }
     export async function refresh() {
+        shared.notesChanged();
         review?.refresh?.();
+        try {
+            shared.setTasks(await options.todos.list());
+        } catch {
+            notify('noteDetailsFailed');
+        }
         const listPromise = load(true),
             token = serial;
         try {
@@ -340,6 +349,10 @@
             return true;
         }
         if (reviewMode) {
+            if (reviewMode === 'todo') {
+                if (!review?.handleBack?.()) closeReview();
+                return true;
+            }
             if (reviewMode === 'insight' && review?.leave) {
                 review.leave();
                 return true;
@@ -528,7 +541,12 @@
         else if (!composeOpen && !reviewMode && stream.scrollTop === 0 && dy > 80) refresh();
     }}
 >
-    {#if reviewMode === 'statistics'}<Statistics
+    {#if reviewMode === 'todo'}<Todo
+            inert={!!modal}
+            bind:this={review}
+            onback={closeReview}
+            ondetails={noteDetails}
+        />{:else if reviewMode === 'statistics'}<Statistics
             onback={closeReview}
             {choose}
         />{:else if reviewMode === 'insight'}{#key insight?.viewId + ':' + insight?.memoId + ':' + insight?.history}<Insights
@@ -746,13 +764,14 @@
         />
     </div>
     <div class="qm-notice" role="alert" hidden={!notice}>{notice}</div>
-    {#if modal}{#key modal.type + ':' + (modal.section || '')}
+    {#if modal}{#key modal.type + ':' + (modal.section || '') + ':' + (modal.memo?.id || '')}
             <Dialog
                 heading={modal.type !== 'settings'}
                 label={t(modal.label)}
                 closeLabel={t('closeDialog')}
                 onclose={closeDialog}
                 actions={modal.actions}
+                avoidKeyboard={modal.type === 'noteDetails'}
                 anchor={modal.anchor}
                 point={modal.point}
                 {root}
@@ -838,6 +857,17 @@
                             )}</span
                         ></Button
                     >
+                {:else if modal.type === 'noteDetails'}<NoteDetails
+                        memo={modal.memo}
+                        onchange={refresh}
+                        onsettings={showSettings}
+                        onedit={() => {
+                            const selected = modal.memo;
+                            closeDialog();
+                            if (selected.type === 'p' || selected.type === 's') compose(selected);
+                            else openBlock(selected.id);
+                        }}
+                    />
                 {:else if modal.type === 'memo'}{@const memo = modal.memo}
                     {@const primary = layout === 'desktop' || modal.section !== 'more'}
                     {@const secondary = layout === 'desktop' || modal.section === 'more'}
@@ -941,6 +971,12 @@
                         >
                     {/if}
                     {#if primary}
+                        <Button
+                            label={t('remarksAndTodo')}
+                            icon="flag"
+                            class="qm-dialog-action"
+                            onclick={() => noteDetails(memo)}><span>{t('remarksAndTodo')}</span></Button
+                        >
                         <div class="qm-action-separator"></div>
                         <Button
                             label={t(memo.external ? 'removeMemo' : 'delete')}

@@ -213,7 +213,10 @@ class DraftStore {
     }
 }
 
-const MEMOS = `all_tags AS (
+const MEMOS = `remark_tree(id) AS (
+ SELECT block_id FROM attributes WHERE name='custom-qingmo-remark-for' AND value<>''
+ UNION ALL SELECT b.id FROM blocks b JOIN remark_tree r ON b.parent_id=r.id
+), all_tags AS (
  SELECT block_id,content AS name FROM spans WHERE instr(' '||type||' ',' tag ')>0
 ), tagged_docs AS (
  SELECT DISTINCT b.id FROM blocks b JOIN all_tags t ON t.block_id=b.id WHERE b.type='d' AND t.name=${literal(COLLECT_TAG)}
@@ -231,11 +234,12 @@ const MEMOS = `all_tags AS (
  FROM tag_candidates t
 ), memos AS (
  SELECT b.id,b.created,b.type,b.root_id FROM blocks b WHERE b.id IN (SELECT id FROM tagged UNION SELECT id FROM tagged_docs)
+ AND b.id NOT IN (SELECT id FROM remark_tree)
  AND (b.type='d' OR b.root_id NOT IN (SELECT id FROM tagged_docs))
 )`;
 const TREE = `WITH RECURSIVE ${MEMOS}, descendants(memo_id,id,whole_doc) AS (
  SELECT id,id,type='d' FROM memos UNION ALL SELECT d.memo_id,b.id,d.whole_doc FROM blocks b JOIN descendants d ON b.parent_id=d.id JOIN blocks current ON current.id=d.id
- WHERE d.whole_doc OR (b.type<>'h' AND current.type<>'h')
+ WHERE b.id NOT IN (SELECT id FROM remark_tree) AND (d.whole_doc OR (b.type<>'h' AND current.type<>'h'))
 )`;
 const descendant = condition =>
     `EXISTS (SELECT 1 FROM descendants d JOIN blocks c ON c.id=d.id WHERE d.memo_id=m.id AND (${condition}))`;
@@ -287,6 +291,18 @@ class MemoRepository {
         await this.request('/api/sqlite/flushTransaction', {});
         return this.request('/api/query/sql', { stmt });
     }
+    async readBlocks(ids) {
+        if (!Array.isArray(ids) || ids.some(id => !/^\d{14}-[a-z0-9]{7}$/.test(id)))
+            throw Object.assign(new Error('MEMO_INVALID'), { code: 'MEMO_INVALID' });
+        if (!ids.length) return [];
+        const rows = await this.sql(`SELECT id,type FROM blocks WHERE id IN (${unique(ids).map(literal).join(',')})`);
+        return Promise.all(
+            rows.map(async row => {
+                const body = await this.nativeBody(row.id, row.type === 'd');
+                return { id: row.id, content: parseMemoMarkdown(body.markdown).text };
+            })
+        );
+    }
     async getNotebooks() {
         const data = await this.request('/api/notebook/lsNotebooks', {});
         return (data.notebooks || []).filter(item => !item.closed).map(({ id, name }) => ({ id, name }));
@@ -304,23 +320,39 @@ class MemoRepository {
         if (!rows.length) return null;
         return this.hydrate(rows[0]);
     }
-    async hydrate(row) {
+    async nativeBody(id, wholeDocument = false) {
         const [result, native] = await Promise.all([
-            this.request('/api/block/getBlockKramdown', { id: row.id }),
-            this.request('/api/block/getBlockDOM', { id: row.id })
+            this.request('/api/block/getBlockKramdown', { id }),
+            this.request('/api/block/getBlockDOM', { id })
         ]);
         if (typeof native.dom !== 'string') throw new Error('MEMO_INVALID_DOM');
-        const markdown = editableMarkdown(result.kramdown, row.id, row.type === 'd');
+        let sourceMarkdown = result.kramdown,
+            sourceDOM = native.dom;
+        if (wholeDocument && sourceDOM.includes('custom-qingmo-remark-for=')) {
+            const template = this.doc.createElement('template');
+            template.innerHTML = sourceDOM;
+            for (const remark of template.content.querySelectorAll('[custom-qingmo-remark-for]')) {
+                const { kramdown } = await this.request('/api/block/getBlockKramdown', {
+                    id: remark.getAttribute('data-node-id')
+                });
+                sourceMarkdown = sourceMarkdown.replace(kramdown.trim(), '');
+                remark.remove();
+            }
+            sourceDOM = template.innerHTML;
+        }
+        const markdown = editableMarkdown(sourceMarkdown, id, wholeDocument);
+        return { markdown, dom: sourceDOM };
+    }
+    async hydrate(row) {
+        const { markdown, dom } = await this.nativeBody(row.id, row.type === 'd');
         const parsed = parseMemoMarkdown(markdown);
         return {
             ...row,
             pinned: row.pinned === '1',
             pendingAudio:
-                /<div\b(?=[^>]*\bdata-type="NodeAudio")(?=[^>]*\bcustom-qingmo-transcribe="pending")[^>]*>/.test(
-                    native.dom
-                ),
+                /<div\b(?=[^>]*\bdata-type="NodeAudio")(?=[^>]*\bcustom-qingmo-transcribe="pending")[^>]*>/.test(dom),
             markdown,
-            dom: native.dom,
+            dom,
             content: parsed.text,
             tags: JSON.parse(row.tagsJSON || '[]'),
             images: allImagePaths(markdown),
@@ -736,6 +768,37 @@ class MemoRepository {
         const operation = result && result.flatMap(transaction => transaction.doOperations || []).find(op => op.id);
         if (!operation) throw Object.assign(new Error('MEMO_SAVED_ID_MISSING'), { code: 'MEMO_SAVED_ID_MISSING' });
         return { id: operation.id };
+    }
+    async remarks(id) {
+        const rows = await this.sql(
+            `SELECT b.id,b.created FROM blocks b JOIN attributes a ON a.block_id=b.id WHERE a.name='custom-qingmo-remark-for' AND a.value=${literal(id)} ORDER BY b.created,b.id`
+        );
+        return Promise.all(
+            rows.map(async row => {
+                const [{ kramdown }, { dom }] = await Promise.all([
+                    this.request('/api/block/getBlockKramdown', { id: row.id }),
+                    this.request('/api/block/getBlockDOM', { id: row.id })
+                ]);
+                return { ...row, dom, markdown: editableMarkdown(kramdown, row.id) };
+            })
+        );
+    }
+    async addRemark(id, text) {
+        if (typeof text !== 'string' || !text.trim())
+            throw Object.assign(new Error('REMARK_EMPTY'), { code: 'REMARK_EMPTY' });
+        const rows = await this.sql(`SELECT id,root_id FROM blocks WHERE id=${literal(id)}`);
+        if (!rows.length) throw Object.assign(new Error('MEMO_NOT_FOUND'), { code: 'MEMO_NOT_FOUND' });
+        // Keep remarks outside the body being replaced by note edits and history restore.
+        // A native reference preserves the association in SiYuan's editor as well.
+        const time = new Date().toLocaleString('zh-CN', { hour12: false });
+        const result = await this.request('/api/block/appendBlock', {
+            parentID: rows[0].root_id,
+            dataType: 'markdown',
+            data: `{{{row\n备注 · ${time} · ((${id}))\n\n${text.trim().replace(/[\\`*_[\]{}<>#~|.!()+-]/g, '\\$&')}\n}}}\n{: custom-qingmo-remark-for="${id}"}`
+        });
+        const operation = result?.flatMap(t => t.doOperations || []).find(op => op.id);
+        if (!operation) throw Object.assign(new Error('REMARK_WRITE_FAILED'), { code: 'REMARK_WRITE_FAILED' });
+        return operation.id;
     }
     async delete(id) {
         const memo = await this.get(id);

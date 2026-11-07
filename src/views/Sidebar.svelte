@@ -167,6 +167,9 @@
         )}{/if}
 </div>
 <nav class="qm-nav">
+    <Button label={t('todo')} icon="flag" class="qm-nav-row" onclick={() => openReview('todo')}
+        ><span>{t('todo')}</span></Button
+    >
     <Button label={t('review')} icon="grid" class="qm-nav-row" onclick={() => openReview('views')}
         ><span>{t('review')}</span></Button
     >

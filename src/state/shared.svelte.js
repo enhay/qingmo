@@ -10,12 +10,33 @@ export function createSharedState({ initial, persist, onSaved = () => {} }) {
         }
     });
     const state = $state({
+        notesRevision: 0,
+        remarkDrafts: {},
+        tasks: [],
         drafts: {},
         transcription: {},
         settings: settings.value,
         insight: { busy: false, phase: 'idle', result: null }
     });
     return {
+        getRemarkDraft(id) {
+            return state.remarkDrafts[id];
+        },
+        setRemarkDraft(id, text) {
+            state.remarkDrafts[id] = text;
+        },
+        get notesRevision() {
+            return state.notesRevision;
+        },
+        notesChanged() {
+            state.notesRevision++;
+        },
+        get tasks() {
+            return state.tasks;
+        },
+        setTasks(items) {
+            state.tasks = items;
+        },
         get drafts() {
             return state.drafts;
         },

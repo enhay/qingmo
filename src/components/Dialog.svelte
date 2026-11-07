@@ -7,6 +7,7 @@
         onclose,
         children,
         actions = false,
+        avoidKeyboard = false,
         heading = true,
         class: className = '',
         anchor,
@@ -81,6 +82,7 @@
 <div
     bind:this={backdrop}
     class:qm-action-backdrop={actions}
+    class:qm-avoid-keyboard={avoidKeyboard}
     class="qm-modal-backdrop"
     onclick={e => {
         if (e.target === backdrop) onclose();

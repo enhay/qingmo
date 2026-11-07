@@ -276,3 +276,30 @@ test('缺少父文档时逐级建文档，索引就绪后正文可保存', async
     await createDocument(request, { notebook: 'book', path: '/轻墨/2026-11/2026-11-08', markdown: '第二天' });
     assert.equal(indexed.get('/轻墨/2026-11/2026-11-07').markdown, '合成速记');
 });
+
+// 后续调整收录递归时，带有轻墨标签的备注仍不能成为独立卡片。
+test('附属备注及其子块不进入笔记集合，原笔记仍可查询', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    const note = '20400305120000-aaaaaaa',
+        remark = '20400305120001-bbbbbbb';
+    try {
+        db.exec(`CREATE TABLE blocks(id TEXT,parent_id TEXT,root_id TEXT,type TEXT,created TEXT);
+            CREATE TABLE spans(block_id TEXT,type TEXT,content TEXT);
+            CREATE TABLE attributes(block_id TEXT,name TEXT,value TEXT);
+            INSERT INTO blocks VALUES
+            ('20400305000000-ddddddd','','20400305000000-ddddddd','d','20400305000000'),
+            ('${note}','20400305000000-ddddddd','20400305000000-ddddddd','s','20400305120000'),
+            ('20400305120000-eeeeeee','${note}','20400305000000-ddddddd','p','20400305120000'),
+            ('${remark}','20400305000000-ddddddd','20400305000000-ddddddd','s','20400305120001'),
+            ('20400305120001-fffffff','${remark}','20400305000000-ddddddd','p','20400305120001');
+            INSERT INTO spans VALUES ('20400305120000-eeeeeee','tag','轻墨'),('20400305120001-fffffff','tag','轻墨');
+            INSERT INTO attributes VALUES ('${remark}','custom-qingmo-remark-for','${note}');`);
+        const repository = new MemoRepository(async (path, body) =>
+            path === '/api/sqlite/flushTransaction' ? null : db.prepare(body.stmt).all()
+        );
+        assert.deepEqual(await repository.allIds(), [note]);
+    } finally {
+        db.close();
+    }
+});

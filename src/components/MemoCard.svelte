@@ -5,6 +5,8 @@
     import { hideCollectionTag } from '../core/render.js';
     import Button from './Button.svelte';
     import Icon from './Icon.svelte';
+    import Remarks from './Remarks.svelte';
+    import TaskFlag from './TaskFlag.svelte';
     import AudioPlayer from './AudioPlayer.svelte';
     let {
         memo,
@@ -25,6 +27,7 @@
         showBacklinks,
         referenceCount = 0
     } = $props();
+    let remarksOpen = $state(false);
     let card,
         body,
         cancelPreview,
@@ -118,6 +121,7 @@
     oncontextmenu={context}
 >
     <div class="qm-card-header">
+        <TaskFlag {memo} />
         <time
             >{#if memo.pinned}{t('pinnedLabel')} ·
             {/if}{date.length >= 12
@@ -211,6 +215,13 @@
             onclick={event => showBacklinks?.(memo.id, event)}
             ><span>{t('referencedCount', { count: referenceCount })}</span></Button
         >{/if}
+    <Button
+        label={t('remarks')}
+        class="qm-remark-entry"
+        aria-expanded={remarksOpen}
+        onclick={() => (remarksOpen = !remarksOpen)}><span>{t('remarks')}</span></Button
+    >
+    {#if remarksOpen}{#key memo.id}<Remarks memoId={memo.id} />{/key}{/if}
 </article>
 
 <style>
