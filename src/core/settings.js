@@ -1,7 +1,8 @@
 import { DEFAULT_SETTINGS, normalizeRootPath } from './data.js';
 
 export function createSettings({ initial, persist, onChange = () => {} }) {
-    const { pathTemplate, ...saved } = initial && typeof initial === 'object' && !Array.isArray(initial) ? initial : {};
+    const { pathTemplate, floatingButton, ...saved } =
+        initial && typeof initial === 'object' && !Array.isArray(initial) ? initial : {};
     // Read the old template only during settings upgrade; subsequent saves omit it.
     const rootPath =
         saved.rootPath ?? (pathTemplate ? '/' + pathTemplate.split('/').filter(Boolean)[0] : DEFAULT_SETTINGS.rootPath);

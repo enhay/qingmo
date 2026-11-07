@@ -2,7 +2,6 @@ const DEFAULT_SETTINGS = {
     notebook: '',
     rootPath: '/轻墨',
     openOnStartup: false,
-    floatingButton: true,
     collapseLongMemos: true,
     reviewCount: 5,
     favoriteTags: [],

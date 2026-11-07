@@ -225,8 +225,8 @@
         opened = true;
         onopen();
         await tick();
-        if (focus) element.focus();
         resizeInput();
+        if (focus) element.focus({ preventScroll: true });
         if (!memo && !shared.settings.notebook) {
             closeCompose();
             onsettings(true);

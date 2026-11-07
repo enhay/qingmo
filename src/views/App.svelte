@@ -1,6 +1,6 @@
 <script>
     import { setContext, onMount, tick, untrack } from 'svelte';
-    import { CONTEXT, displayDay } from './context.js';
+    import { CONTEXT, displayDay, keyboardInset } from './context.js';
     import { audioErrorCode } from '../core/transcription.js';
     import { parseMemoMarkdown, lastYearToday } from '../core/data.js';
     import Sidebar from './Sidebar.svelte';
@@ -325,9 +325,13 @@
     export function keyboardChanged() {
         if (dead || !root) return;
         const viewport = win.visualViewport,
-            bottom = viewport ? Math.max(0, win.innerHeight - viewport.height - viewport.offsetTop) : 0;
+            bottom = keyboardInset(root.getBoundingClientRect().bottom, viewport),
+            keyboardVisible = viewport && viewport.height < win.innerHeight;
         root.style.setProperty('--qm-keyboard', bottom + 'px');
-        root.style.setProperty('--qm-composer-safe-bottom', bottom > 0 ? '0px' : 'env(safe-area-inset-bottom,0px)');
+        root.style.setProperty(
+            '--qm-composer-safe-bottom',
+            keyboardVisible ? '0px' : 'env(safe-area-inset-bottom,0px)'
+        );
         if (composeOpen) composer?.resizeInput();
     }
     export function handleBack() {
@@ -434,7 +438,10 @@
     }
     async function applyLayout() {
         const next = root.clientWidth >= 640 ? 'desktop' : 'mobile';
-        if (next === layout) return;
+        if (next === layout) {
+            keyboardChanged();
+            return;
+        }
         composer?.flushDraft();
         layout = next;
         sideOpen = false;
@@ -777,8 +784,7 @@
                         first={modal.first}
                         onclose={closeDialog}
                         onnotify={notify}
-                        onsaved={first => {
-                            if (first) compose();
+                        onsaved={() => {
                             review?.refresh?.();
                         }}
                     />

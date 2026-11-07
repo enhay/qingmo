@@ -9,3 +9,7 @@ export function safeURL(value, image = false) {
 export function displayDay(day) {
     return day ? `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}` : '';
 }
+
+export function keyboardInset(containerBottom, viewport) {
+    return viewport ? Math.max(0, containerBottom - viewport.offsetTop - viewport.height) : 0;
+}

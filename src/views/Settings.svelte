@@ -48,7 +48,6 @@
                   notebook: shared.settings.notebook || '',
                   rootPath: shared.settings.rootPath || DEFAULT_SETTINGS.rootPath,
                   openOnStartup: !!shared.settings.openOnStartup,
-                  floatingButton: !!shared.settings.floatingButton,
                   collapseLongMemos: shared.settings.collapseLongMemos,
                   tencentSecretId: shared.settings.tencentSecretId || '',
                   tencentSecretKey: shared.settings.tencentSecretKey || ''
@@ -110,9 +109,8 @@
         saving = true;
         try {
             await shared.saveSettings(patch);
-            const wasFirst = first;
             onclose();
-            onsaved?.(wasFirst);
+            onsaved?.();
         } catch {
             saving = false;
             onnotify('settingsFailed');
@@ -207,13 +205,6 @@
                                 type="checkbox"
                                 role="switch"
                                 bind:checked={draft.openOnStartup}
-                            /></label
-                        >
-                        <label class="qm-setting-row qm-setting-switch"
-                            ><span>{t('floatingButton')}</span><input
-                                type="checkbox"
-                                role="switch"
-                                bind:checked={draft.floatingButton}
                             /></label
                         >
                         <label class="qm-setting-row qm-setting-switch"

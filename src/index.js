@@ -1,8 +1,6 @@
 import { Plugin, Dialog, Constants, openTab, openMobileFileById, getFrontend, openSetting } from 'siyuan';
 import './styles/global.css';
 import { createSharedState } from './state/shared.svelte.js';
-import { mount, unmount } from 'svelte';
-import FloatingCapture from './components/FloatingCapture.svelte';
 
 const TAB_TYPE = 'qingmo-tab';
 import { MemoRepository, DEFAULT_SETTINGS, COLLECT_TAG, hasCollectionTag, canTagBlock } from './core/data.js';
@@ -46,10 +44,7 @@ export default class QingMoPlugin extends Plugin {
                 if (response?.code)
                     throw Object.assign(new Error('SETTINGS_SAVE_FAILED'), { code: 'SETTINGS_SAVE_FAILED' });
             },
-            onSaved: () => {
-                this.updateFloating();
-                this.refreshViews?.();
-            }
+            onSaved: () => this.refreshViews?.()
         });
         this.insights = createInsights({
             repository: this.repository,
@@ -108,16 +103,6 @@ export default class QingMoPlugin extends Plugin {
         this.keyboardHandler = () => {
             for (const view of this.views) view.keyboardChanged();
         };
-        this.keyboardShowHandler = () => {
-            this.mobileKeyboardVisible = true;
-            this.floating?.setKeyboardVisible(true);
-            this.keyboardHandler();
-        };
-        this.keyboardHideHandler = () => {
-            this.mobileKeyboardVisible = false;
-            this.floating?.setKeyboardVisible(false);
-            this.keyboardHandler();
-        };
         this.foregroundHandler = () => {
             if (document.visibilityState === 'visible') this.refreshViews();
         };
@@ -166,12 +151,10 @@ export default class QingMoPlugin extends Plugin {
         };
         this.eventBus.on('click-blockicon', this.blockMenuHandler);
         this.eventBus.on('sync-end', this.refreshViews);
-        this.eventBus.on('mobile-keyboard-show', this.keyboardShowHandler);
-        this.eventBus.on('mobile-keyboard-hide', this.keyboardHideHandler);
+        this.eventBus.on('mobile-keyboard-show', this.keyboardHandler);
+        this.eventBus.on('mobile-keyboard-hide', this.keyboardHandler);
         document.addEventListener('visibilitychange', this.foregroundHandler);
         window.addEventListener('focus', this.refreshViews);
-        window.visualViewport?.addEventListener('resize', this.keyboardHandler);
-        window.visualViewport?.addEventListener('scroll', this.keyboardHandler);
         this.themeObserver = new MutationObserver(() => {
             for (const view of this.views) view.setTheme(this.theme());
         });
@@ -355,13 +338,11 @@ export default class QingMoPlugin extends Plugin {
                         this.dialog = null;
                         this.fullscreenView = null;
                         this.destroyDialog = null;
-                        this.updateFloating();
                         if (!this.disposed) this.refreshViews();
                     }
                 }
             });
             this.dialog = dialog;
-            this.updateFloating();
             this.destroyDialog = dialog.destroy.bind(dialog);
             dialog.destroy = (...args) => {
                 if (view?.handleBack?.()) return;
@@ -377,39 +358,21 @@ export default class QingMoPlugin extends Plugin {
         this.destroyDialog?.();
     }
     onLayoutReady() {
-        this.updateFloating();
-        if (this.settings.openOnStartup) this.open(true);
-    }
-    updateFloating() {
-        if (this.floating) unmount(this.floating);
-        this.floating = null;
-        if (!this.mobile || !this.settings.floatingButton || this.disposed || this.dialog) return;
-        this.floating = mount(FloatingCapture, {
-            target: document.body,
-            props: {
-                label: this.t('floatingCapture'),
-                onclick: () => this.open(true),
-                keyboardVisible: !!this.mobileKeyboardVisible
-            }
-        });
+        if (this.settings.openOnStartup) this.open();
     }
     onunload() {
         this.disposed = true;
         this.insights?.cancel();
         this.close();
         for (const view of Array.from(this.views || [])) this.unmount(view);
-        if (this.floating) unmount(this.floating);
-        this.floating = null;
         this.themeObserver?.disconnect();
         if (this.refreshViews) {
             this.eventBus.off('click-blockicon', this.blockMenuHandler);
             this.eventBus.off('sync-end', this.refreshViews);
-            this.eventBus.off('mobile-keyboard-show', this.keyboardShowHandler);
-            this.eventBus.off('mobile-keyboard-hide', this.keyboardHideHandler);
+            this.eventBus.off('mobile-keyboard-show', this.keyboardHandler);
+            this.eventBus.off('mobile-keyboard-hide', this.keyboardHandler);
             document.removeEventListener('visibilitychange', this.foregroundHandler);
             window.removeEventListener('focus', this.refreshViews);
-            window.visualViewport?.removeEventListener('resize', this.keyboardHandler);
-            window.visualViewport?.removeEventListener('scroll', this.keyboardHandler);
         }
     }
 }
