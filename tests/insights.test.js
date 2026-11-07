@@ -92,7 +92,9 @@ function fixture({ response, request } = {}) {
         },
         request: async (path, body) => {
             if (request) await request(path, body);
-            if (path.endsWith('getIDsByHPath')) return [];
+            if (path.endsWith('getIDsByHPath'))
+                return body.path === '/轻墨' || body.path === '/轻墨/洞察' ? ['existing-parent'] : [];
+            if (path.endsWith('flushTransaction')) return null;
             writes.push({ path, body });
             if (path.endsWith('createDocWithMd')) return '20261028100000-bbbbbbb';
             return [];

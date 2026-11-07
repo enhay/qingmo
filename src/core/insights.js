@@ -1,6 +1,6 @@
 import { streamText, convertToModelMessages, toUIMessageStream } from 'ai';
 import { describeEditingModel, createEditingConnection } from './ai.js';
-import { normalizeScope } from './data.js';
+import { normalizeScope, createDocument } from './data.js';
 
 const fail = code => Object.assign(new Error(code), { code });
 const aiErrorCode = error => {
@@ -350,7 +350,7 @@ export class InsightService {
                     })
                     .join('\n');
                 const range = `范围：${snapshot.scope.tag ? '标签 ' + snapshot.scope.tag : '全部标签'}；${snapshot.dateStart} 至 ${snapshot.dateEnd}；实际使用 ${snapshot.sentCount} 条，未发送 ${snapshot.omittedCount} 条。`;
-                result.id = await this.request('/api/filetree/createDocWithMd', {
+                result.id = await createDocument(this.request, {
                     notebook: snapshot.notebook,
                     path,
                     markdown: `# ${snapshot.view.title}\n\n${cleanInsight(range, ids)}\n\n开始时间：${result.created}\n\n## 本次使用的速记\n\n${sources}\n\n${turn}`

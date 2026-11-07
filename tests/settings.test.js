@@ -19,3 +19,22 @@ test('标签页与侧栏保存不同字段后，文件与共享设置保留两�
     assert.equal(reopened.value.reviewCount, 3);
     assert.equal(reopened.value.openOnStartup, true);
 });
+
+// 防止后续设置合并重新接受多级模板，使用户无法预测实际保存位置。
+test('保存位置只接受一级目录，旧模板升级后不再写回', async () => {
+    let persisted;
+    const settings = createSettings({
+        initial: { notebook: 'book', pathTemplate: '/想法/{yyyy}/{MM}/{yyyy-MM-dd}' },
+        persist: async value => {
+            persisted = structuredClone(value);
+        }
+    });
+    assert.equal(settings.value.rootPath, '/想法');
+    await settings.save({ rootPath: ' /速记 ' });
+    assert.equal(persisted.rootPath, '/速记');
+    assert.equal(Object.hasOwn(persisted, 'pathTemplate'), false);
+    for (const rootPath of ['', '/', '/a/b', '/{yyyy}', '..', '/a\\b', '/a\nb']) {
+        await assert.rejects(settings.save({ rootPath }), { code: 'ROOT_PATH_INVALID' });
+    }
+    assert.equal(settings.value.rootPath, '/速记');
+});

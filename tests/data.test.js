@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeTags, parseMemoMarkdown, DraftStore, MemoRepository } from '../src/core/data.js';
+import { normalizeTags, parseMemoMarkdown, DraftStore, MemoRepository, createDocument } from '../src/core/data.js';
 
 function blockProvider(kramdown, dom) {
     return async path => {
@@ -245,4 +245,34 @@ test('原生标签独立决定卡片边界，来源与每日文档属性不触�
     } finally {
         db.close();
     }
+});
+
+// 若再次直接创建完整路径或取消索引等待，首次保存会被内核拒绝。
+test('缺少父文档时逐级建文档，索引就绪后正文可保存', async () => {
+    const indexed = new Map(),
+        pending = new Map();
+    const request = async (api, body) => {
+        if (api === '/api/filetree/getIDsByHPath') return indexed.has(body.path) ? [indexed.get(body.path).id] : [];
+        if (api === '/api/sqlite/flushTransaction') {
+            for (const [path, doc] of pending) indexed.set(path, doc);
+            pending.clear();
+            return null;
+        }
+        if (api === '/api/filetree/createDocWithMd') {
+            const parent = body.path.slice(0, body.path.lastIndexOf('/'));
+            if (parent && !indexed.has(parent)) throw new Error('document metadata is not ready');
+            const id = 'doc-' + (indexed.size + pending.size);
+            pending.set(body.path, { id, notebook: body.notebook, markdown: body.markdown });
+            return id;
+        }
+        throw new Error('Unexpected request: ' + api);
+    };
+    const id = await createDocument(request, {
+        notebook: 'book',
+        path: '/轻墨/2026-11/2026-11-07',
+        markdown: '合成速记'
+    });
+    assert.deepEqual(indexed.get('/轻墨/2026-11/2026-11-07'), { id, notebook: 'book', markdown: '合成速记' });
+    await createDocument(request, { notebook: 'book', path: '/轻墨/2026-11/2026-11-08', markdown: '第二天' });
+    assert.equal(indexed.get('/轻墨/2026-11/2026-11-07').markdown, '合成速记');
 });

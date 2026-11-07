@@ -1,7 +1,7 @@
 <script>
     import { getContext, onMount } from 'svelte';
     import { CONTEXT } from './context.js';
-    import { DEFAULT_SETTINGS } from '../core/data.js';
+    import { DEFAULT_SETTINGS, normalizeRootPath } from '../core/data.js';
     import { transcribeWav, pcmToWav, audioErrorCode } from '../core/transcription.js';
     import Button from '../components/Button.svelte';
     import Icon from '../components/Icon.svelte';
@@ -46,7 +46,7 @@
             ? { reviewCount: shared.settings.reviewCount || DEFAULT_SETTINGS.reviewCount }
             : {
                   notebook: shared.settings.notebook || '',
-                  pathTemplate: shared.settings.pathTemplate || DEFAULT_SETTINGS.pathTemplate,
+                  rootPath: shared.settings.rootPath || DEFAULT_SETTINGS.rootPath,
                   openOnStartup: !!shared.settings.openOnStartup,
                   floatingButton: !!shared.settings.floatingButton,
                   collapseLongMemos: shared.settings.collapseLongMemos,
@@ -93,9 +93,18 @@
                 1,
                 Math.min(50, Math.trunc(Number(draft.reviewCount)) || DEFAULT_SETTINGS.reviewCount)
             );
-        else if (!draft.notebook || !draft.pathTemplate?.trim()) {
-            tab = 'general';
-            return;
+        else {
+            if (!draft.notebook) {
+                tab = 'general';
+                return;
+            }
+            try {
+                draft.rootPath = normalizeRootPath(draft.rootPath);
+            } catch {
+                tab = 'general';
+                onnotify('rootPathInvalid');
+                return;
+            }
         }
         const patch = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== initial[key]));
         saving = true;
@@ -184,9 +193,9 @@
                             ></label
                         >
                         <label class="qm-setting-row"
-                            ><span>{t('pathTemplate')}</span><input
+                            ><span>{t('rootPath')}</span><input
                                 required={tab === 'general'}
-                                bind:value={draft.pathTemplate}
+                                bind:value={draft.rootPath}
                             /></label
                         >
                     </div>

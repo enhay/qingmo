@@ -1,6 +1,6 @@
 const DEFAULT_SETTINGS = {
     notebook: '',
-    pathTemplate: '/轻墨/{yyyy}/{MM}/{yyyy-MM-dd}',
+    rootPath: '/轻墨',
     openOnStartup: false,
     floatingButton: true,
     collapseLongMemos: true,
@@ -253,6 +253,30 @@ function dailyOrder(ids, day) {
     }
     return result;
 }
+function normalizeRootPath(value) {
+    if (typeof value !== 'string') throw Object.assign(new Error('ROOT_PATH_INVALID'), { code: 'ROOT_PATH_INVALID' });
+    const name = value.trim().replace(/^\//, '');
+    if (!name || name === '.' || name === '..' || /[/\\{}\x00-\x1f\x7f]/.test(name))
+        throw Object.assign(new Error('ROOT_PATH_INVALID'), { code: 'ROOT_PATH_INVALID' });
+    return '/' + name;
+}
+
+async function createDocument(request, { notebook, path, markdown }) {
+    const parts = path.split('/').filter(Boolean);
+    for (let depth = 1; depth < parts.length; depth++) {
+        const parentPath = '/' + parts.slice(0, depth).join('/');
+        const ids = await request('/api/filetree/getIDsByHPath', { notebook, path: parentPath });
+        if (!ids.length) {
+            await request('/api/filetree/createDocWithMd', { notebook, path: parentPath, markdown: '' });
+            // SiYuan 3.8.9 resolves children through metadata that is queued after document creation.
+            await request('/api/sqlite/flushTransaction', {});
+        }
+    }
+    const id = await request('/api/filetree/createDocWithMd', { notebook, path, markdown });
+    await request('/api/sqlite/flushTransaction', {});
+    return id;
+}
+
 class MemoRepository {
     constructor(request, doc = globalThis.document) {
         this.request = request;
@@ -701,23 +725,12 @@ class MemoRepository {
         let parentID = docs[0] && docs[0].id;
         if (!parentID) {
             if (!settings.notebook) throw Object.assign(new Error('NOTEBOOK_REQUIRED'), { code: 'NOTEBOOK_REQUIRED' });
-            const values = {
-                yyyy: day.slice(0, 4),
-                MM: day.slice(4, 6),
-                'yyyy-MM-dd': `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`
-            };
-            const path = (settings.pathTemplate || DEFAULT_SETTINGS.pathTemplate).replace(
-                /\{(yyyy-MM-dd|yyyy|MM)\}/g,
-                (_, token) => values[token]
-            );
+            const rootPath = normalizeRootPath(settings.rootPath ?? DEFAULT_SETTINGS.rootPath);
+            const dateTitle = `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`;
+            const path = `${rootPath}/${dateTitle.slice(0, 7)}/${dateTitle}`;
             const ids = await this.request('/api/filetree/getIDsByHPath', { notebook: settings.notebook, path });
             parentID =
-                ids[0] ||
-                (await this.request('/api/filetree/createDocWithMd', {
-                    notebook: settings.notebook,
-                    path,
-                    markdown: ''
-                }));
+                ids[0] || (await createDocument(this.request, { notebook: settings.notebook, path, markdown: '' }));
             await this.request('/api/attr/setBlockAttrs', { id: parentID, attrs: { 'custom-qingmo-day': day } });
         }
         const result = await this.request('/api/block/appendBlock', { parentID, dataType: 'markdown', data });
@@ -791,6 +804,8 @@ function stableReviewIds(ids, scope, storage, date = new Date()) {
     return order;
 }
 export {
+    normalizeRootPath,
+    createDocument,
     lastYearToday,
     COLLECT_TAG,
     canTagBlock,
