@@ -2476,7 +2476,7 @@
     min-width: 0;
 }
 .qm-note-details legend,
-.qm-detail-remarks h3 {
+.qm-detail-remarks summary {
     padding: 0;
     margin: 0 0 8px;
     font-size: 14px;
@@ -2534,8 +2534,25 @@
 }
 .qm-detail-remarks {
     margin-top: 16px;
-    padding-top: 16px;
     border-top: 1px solid var(--qm-border);
+}
+.qm-detail-remarks summary {
+    cursor: pointer;
+    min-height: 44px;
+    padding: 10px 0;
+    margin: 0;
+    color: var(--qm-text-secondary);
+}
+.qm-detail-remarks[open] summary {
+    color: var(--qm-text);
+    margin-bottom: 4px;
+}
+.qm-root[data-layout='desktop'] .qm-task-details-dialog {
+    max-width: 640px;
+    padding: 24px;
+}
+.qm-root[data-layout='desktop'] .qm-task-details-dialog .qm-detail-preview {
+    max-height: 128px;
 }
 .qm-confirm-actions {
     display: flex;

@@ -131,8 +131,8 @@
                 onclick={() => run(() => todos.remove(task.id), onremoved)}
             />{/if}
     </fieldset>
-    <section class="qm-detail-remarks" aria-label={t('remarks')}>
-        <h3>{t('remarks')}</h3>
+    <details class="qm-detail-remarks">
+        <summary>{t('remarks')}</summary>
         <Remarks memoId={memo.id} {onchange} />
-    </section>
+    </details>
 </div>

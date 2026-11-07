@@ -794,19 +794,21 @@
                 anchor={modal.anchor}
                 point={modal.point}
                 {root}
-                class={modal.type === 'noteDetails' || modal.type === 'todoAdded'
-                    ? 'qm-task-dialog'
-                    : modal.type === 'history'
-                      ? 'qm-history'
-                      : modal.type === 'list'
-                        ? 'qm-list-menu'
-                        : modal.type === 'image'
-                          ? 'qm-image-viewer'
-                          : modal.type === 'reviewSettings'
-                            ? 'qm-scope-dialog'
-                            : modal.type === 'settings'
-                              ? 'qm-settings-dialog'
-                              : ''}
+                class={modal.type === 'noteDetails'
+                    ? 'qm-task-dialog qm-task-details-dialog'
+                    : modal.type === 'todoAdded'
+                      ? 'qm-task-dialog'
+                      : modal.type === 'history'
+                        ? 'qm-history'
+                        : modal.type === 'list'
+                          ? 'qm-list-menu'
+                          : modal.type === 'image'
+                            ? 'qm-image-viewer'
+                            : modal.type === 'reviewSettings'
+                              ? 'qm-scope-dialog'
+                              : modal.type === 'settings'
+                                ? 'qm-settings-dialog'
+                                : ''}
                 state={modal.type === 'history' ? historyState : undefined}
                 selected={historySelected}
             >
