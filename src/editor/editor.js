@@ -89,7 +89,17 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
             s.addRange(range);
         }
     }
+    const transcriptTargets = new WeakMap();
     function changed() {
+        for (const node of element.querySelectorAll('[data-qm-audio]')) {
+            const target = transcriptTargets.get(node);
+            if (target && node.nextElementSibling !== target) {
+                node.dataset.qmNative = encodeURIComponent(
+                    decodeURIComponent(node.dataset.qmNative).replace(/\s*custom-qingmo-transcript="next"/g, '')
+                );
+                transcriptTargets.delete(node);
+            }
+        }
         for (const node of element.querySelectorAll('font[color],[style]')) {
             node.removeAttribute('color');
             node.style.removeProperty('color');
@@ -302,6 +312,13 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
             : spliced;
         if (useMarkdown) for (const [key, native] of protectedParts) rendered = rendered.replace(key, native);
         element.innerHTML = sanitize(rendered);
+        for (const node of element.querySelectorAll('[data-qm-audio]')) {
+            if (
+                decodeURIComponent(node.dataset.qmNative).includes('custom-qingmo-transcript="next"') &&
+                node.nextElementSibling
+            )
+                transcriptTargets.set(node, node.nextElementSibling);
+        }
         decorate();
         if (html !== undefined || element.querySelector('u span[style],u mark')) {
             dirty = true;
@@ -721,20 +738,27 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
                 pending: /custom-qingmo-transcribe="pending"/.test(decodeURIComponent(node.dataset.qmNative))
             }));
         },
-        applyTranscription(key, text, { atCursor = true } = {}) {
+        applyTranscription(key, text) {
             const node = Array.from(element.querySelectorAll('[data-qm-audio]')).find(
                 node => node.dataset.qmKey === key
             );
             if (!node) return false;
-            if (atCursor) this.insert(text);
-            else {
-                const paragraph = doc.createElement('p');
-                paragraph.textContent = text;
-                node.after(paragraph);
-            }
+            // The explicit marker associates only newly recognized text with this recording.
+            const paragraph = doc.createElement('p');
+            paragraph.textContent = text;
+            node.after(paragraph);
+            transcriptTargets.set(node, paragraph);
             node.dataset.qmNative = encodeURIComponent(
                 decodeURIComponent(node.dataset.qmNative)
                     .replace(/\s*custom-qingmo-transcribe="pending"/g, '')
+                    .replace(
+                        /(<\/audio>)([\s\S]*)$/,
+                        (_, end, attrs) =>
+                            end +
+                            (attrs.trim()
+                                ? attrs.replace(/}$/, ' custom-qingmo-transcript="next"}')
+                                : '\n{: custom-qingmo-transcript="next"}')
+                    )
                     .replace(/\n\{:\s*\}/g, '')
             );
             changed();

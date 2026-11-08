@@ -5,7 +5,6 @@
     import { hideCollectionTag } from '../core/render.js';
     import Button from './Button.svelte';
     import Icon from './Icon.svelte';
-    import Remarks from './Remarks.svelte';
     import TaskFlag from './TaskFlag.svelte';
     import AudioPlayer from './AudioPlayer.svelte';
     let {
@@ -25,9 +24,10 @@
         desktop = false,
         previewReference,
         showBacklinks,
+        onsavetranscript,
+        transcriptionConfigured = true,
         referenceCount = 0
     } = $props();
-    let remarksOpen = $state(false);
     let card,
         body,
         cancelPreview,
@@ -38,7 +38,17 @@
     let rendered = $derived.by(() => {
         if (!renderMarkdown) return { html: '', hasTags: false, audio: [] };
         const template = document.createElement('template');
-        template.innerHTML = renderBlockDOM ? renderBlockDOM(memo.dom) : renderMarkdown(parsed.text);
+        const preview = document.createElement('template');
+        preview.innerHTML = memo.dom || '';
+        hideCollectionTag(preview.content, memo.tags || []);
+        const transcripts = [...preview.content.querySelectorAll('[custom-qingmo-transcript="next"]')]
+            .map(node => node.nextElementSibling)
+            .filter(node => node?.getAttribute('data-type') === 'NodeParagraph');
+        const prose = [...preview.content.querySelectorAll('[data-type="NodeParagraph"]')].filter(
+            node => !transcripts.includes(node) && node.textContent.replace(/[\u200b\u2060]/g, '').trim()
+        );
+        if (prose.length) for (const node of transcripts) node.remove();
+        template.innerHTML = renderBlockDOM ? renderBlockDOM(preview.innerHTML) : renderMarkdown(parsed.text);
         hideCollectionTag(template.content, memo.tags || []);
         template.content.querySelectorAll('a').forEach(a => {
             const href = safeURL(a.getAttribute('href'));
@@ -60,8 +70,15 @@
                 const pending =
                     nativeAudio[index]?.closest('[data-type=NodeAudio]')?.getAttribute('custom-qingmo-transcribe') ===
                     'pending';
+                const native = nativeAudio[index]?.closest('[data-type=NodeAudio]');
+                const next = native?.nextElementSibling;
+                const transcript =
+                    native?.getAttribute('custom-qingmo-transcript') === 'next' &&
+                    next?.getAttribute('data-type') === 'NodeParagraph'
+                        ? next.textContent.replace(/\u200b/g, '')
+                        : '';
                 node.remove();
-                return { path, pending };
+                return { path, pending, transcript, id: native?.getAttribute('data-node-id') };
             })
             .filter(item => item.path);
         for (const link of template.content.querySelectorAll('a[href^="siyuan://blocks/"]')) {
@@ -189,7 +206,16 @@
             aria-expanded={!collapsed}
             onclick={() => (collapsed = !collapsed)}
         />{/if}
-    {#each rendered.audio as segment}<AudioPlayer path={segment.path} {t} pending={segment.pending} />{/each}
+    {#each rendered.audio as segment}<AudioPlayer
+            path={segment.path}
+            {t}
+            pending={segment.pending}
+            {transcriptionConfigured}
+            transcript={segment.transcript}
+            ontranscript={memo.external || !onsavetranscript
+                ? undefined
+                : text => onsavetranscript(memo.id, segment.id, text)}
+        />{/each}
     {#if memo.type === 'd' || !rendered.hasTags}<div class="qm-card-tags">
             {#each (memo.tags || []).filter(tag => tag !== COLLECT_TAG) as tag}<button
                     type="button"
@@ -208,20 +234,37 @@
                     )}><img src={safeURL(path, true)} alt={t('attachedImage')} loading="lazy" /></Button
             >{/each}
     </div>
-    {#if referenceCount > 0}<Button
+    {#if memo.references?.length}<div class="qm-reference-list">
+            {#each memo.references as reference}<button
+                    type="button"
+                    class="qm-reference-row"
+                    onclick={() => openBlock(reference.id)}
+                    onpointerover={event => {
+                        cancelPreview?.();
+                        cancelPreview = previewReference?.(reference.id, event);
+                    }}
+                    onpointerout={() => cancelPreview?.()}
+                >
+                    <span
+                        class="qm-reference-direction"
+                        aria-label={t(reference.incoming ? 'referencedBy' : 'referencesTo')}
+                        >{reference.incoming ? '↘' : '↖'}</span
+                    >
+                    <span class="qm-reference-summary"
+                        ><time
+                            >{String(reference.created).slice(0, 4)}-{String(reference.created).slice(4, 6)}-{String(
+                                reference.created
+                            ).slice(6, 8)}</time
+                        >：{reference.content}</span
+                    >
+                </button>{/each}
+        </div>{:else if referenceCount > 0}<Button
             label={t('referencedCount', { count: referenceCount })}
             icon="link"
             class="qm-reference-count"
             onclick={event => showBacklinks?.(memo.id, event)}
             ><span>{t('referencedCount', { count: referenceCount })}</span></Button
         >{/if}
-    <Button
-        label={t('remarks')}
-        class="qm-remark-entry"
-        aria-expanded={remarksOpen}
-        onclick={() => (remarksOpen = !remarksOpen)}><span>{t('remarks')}</span></Button
-    >
-    {#if remarksOpen}{#key memo.id}<Remarks memoId={memo.id} />{/key}{/if}
 </article>
 
 <style>

@@ -85,6 +85,21 @@
             busy = false;
         }
     }
+    function content(remark) {
+        const template = options.container.ownerDocument.createElement('template');
+        template.innerHTML = remark.dom;
+        const header = template.content.querySelector('[data-type="NodeParagraph"]');
+        if (
+            header?.textContent.trim().startsWith('备注 · ') &&
+            header.querySelector(`[data-type~="block-ref"][data-id="${memoId}"]`)
+        )
+            header.remove();
+        return options.renderBlockDOM(template.innerHTML);
+    }
+    function date(value) {
+        const text = String(value || '');
+        return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)} ${text.slice(8, 10)}:${text.slice(10, 12)}`;
+    }
 </script>
 
 <section
@@ -96,13 +111,13 @@
         <Button label={t('retry')} onclick={load} />{/if}
     <div class="qm-remarks">
         {#each remarks as remark (remark.id)}<div class="qm-remark">
-                {@html options.renderBlockDOM
-                    ? options.renderBlockDOM(remark.dom)
-                    : options.renderMarkdown(remark.markdown)}<Button
-                    label={t('nativeEdit')}
-                    icon="edit"
-                    onclick={() => openBlock(remark.id)}
-                />
+                <button
+                    type="button"
+                    class="qm-remark-date"
+                    aria-label={t('nativeEdit')}
+                    onclick={() => openBlock(remark.id)}><time>{date(remark.created)}</time></button
+                >
+                <div class="qm-remark-content">{@html content(remark)}</div>
             </div>{/each}
     </div>
     <textarea

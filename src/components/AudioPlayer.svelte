@@ -1,13 +1,88 @@
 <script>
     import Button from './Button.svelte';
     import { safeURL } from '../views/context.js';
-    let { path, t, pending = false } = $props();
+    let {
+        path,
+        t,
+        pending = false,
+        transcript = '',
+        ontranscript,
+        transcriptionConfigured = true,
+        onretry,
+        onsettings,
+        transcriptionError = ''
+    } = $props();
+    let peaks = $state([]),
+        hinted = $state(false),
+        hint = $state('');
+    $effect(() => {
+        const url = safeURL(path, true);
+        const controller = new AbortController();
+        let active = true;
+        peaks = [];
+        hinted = false;
+        hint = '';
+        expanded = false;
+        const Context = window.OfflineAudioContext;
+        if (url && Context)
+            (async () => {
+                try {
+                    const response = await fetch(url, { signal: controller.signal });
+                    if (!response.ok) return;
+                    const buffer = await new Context(1, 1, 44100).decodeAudioData(await response.arrayBuffer());
+                    const values = Array.from({ length: 48 }, (_, i) => {
+                        let peak = 0;
+                        const start = Math.floor((i * buffer.length) / 48),
+                            end = Math.floor(((i + 1) * buffer.length) / 48);
+                        for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+                            const samples = buffer.getChannelData(channel);
+                            for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(samples[j]));
+                        }
+                        return peak;
+                    });
+                    const maximum = Math.max(...values);
+                    if (active) peaks = values.map(value => (maximum ? value / maximum : 0));
+                } catch {
+                    // Some playable recording formats cannot be decoded by Web Audio.
+                    // Playback remains available through the native audio element.
+                }
+            })();
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    });
+    function expand() {
+        expanded = !expanded;
+        hint = '';
+        if (expanded && pending && !hinted) {
+            hinted = true;
+            hint = t(transcriptionConfigured ? 'transcriptPendingHint' : 'transcriptSettingsHint');
+        }
+    }
+    let expanded = $state(false),
+        editing = $state(false),
+        draft = $state(''),
+        saving = $state(false),
+        error = $state('');
+    async function saveTranscript() {
+        saving = true;
+        error = '';
+        try {
+            await ontranscript(draft);
+            editing = false;
+        } catch (e) {
+            error = e.code === 'MEMO_EDIT_DRAFT' ? t('finishDraftFirst') : t('transcriptSaveFailed');
+        } finally {
+            saving = false;
+        }
+    }
     let audio,
         playing = $state(false),
         duration = $state(null),
         elapsed = $state(0),
         failed = $state(false);
-    const clock = value => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
+    const clock = value => t('audioSeconds', { seconds: Math.ceil(value) });
     function seek(event) {
         if (!audio || !duration) return;
         audio.currentTime = Math.max(0, Math.min(duration, Number(event.currentTarget.value)));
@@ -40,24 +115,102 @@
         onerror={() => (failed = true)}
     ></audio>
     <Button label={t(playing ? 'pauseAudio' : 'playAudio')} icon={playing ? 'pause' : 'play'} onclick={toggle} />
-    <input
-        class="qm-audio-progress"
-        type="range"
-        min="0"
-        max={duration || 1}
-        step="0.1"
-        value={elapsed}
-        disabled={!duration || failed}
-        aria-label={t('audioProgress')}
-        aria-valuetext={`${clock(elapsed)} / ${duration === null ? '—:—' : clock(duration)}`}
-        oninput={seek}
-    />
-    <span class="qm-audio-time">{duration === null ? '—:—' : clock(playing || elapsed > 0 ? elapsed : duration)}</span>
+    <div class="qm-audio-waveform">
+        <svg viewBox="0 0 192 28" preserveAspectRatio="none" aria-hidden="true">
+            {#if peaks.length}{#each peaks as peak, index}<rect
+                        x={index * 4}
+                        y={14 - Math.max(2, peak * 24) / 2}
+                        width="2"
+                        height={Math.max(2, peak * 24)}
+                        rx="1"
+                        fill={duration && (index + 0.5) / peaks.length <= elapsed / duration
+                            ? 'var(--qm-brand-bright)'
+                            : 'var(--qm-border-strong)'}
+                    />{/each}
+            {:else}<path d="M0 14H192" stroke="var(--qm-border-strong)" stroke-width="2" />{/if}
+        </svg>
+        <input
+            class="qm-audio-progress"
+            type="range"
+            min="0"
+            max={duration || 1}
+            step="0.1"
+            value={elapsed}
+            disabled={!duration || failed}
+            aria-label={t('audioProgress')}
+            aria-valuetext={`${clock(elapsed)} / ${duration === null ? '—' : clock(duration)}`}
+            oninput={seek}
+        />
+    </div>
+    <span class="qm-audio-time">{duration === null ? '—' : clock(playing || elapsed > 0 ? elapsed : duration)}</span>
+    {#if transcript || pending}<Button
+            class="qm-audio-expand"
+            label={t(expanded ? 'collapseTranscript' : 'expandTranscript')}
+            aria-expanded={expanded}
+            onclick={expand}><span>{t('audioMore')}</span><span aria-hidden="true">{expanded ? '⌃' : '⌄'}</span></Button
+        >{/if}
     {#if failed}<span class="qm-audio-status" role="status">{t('audioPlaybackFailed')}</span>
-    {:else if pending}<span class="qm-audio-status">{t('pendingTranscription')}</span>{/if}
+    {/if}
 </div>
+{#if expanded && (transcript || pending)}<section
+        class="qm-audio-transcript"
+        data-phase={hint ? 'notice' : transcript ? 'ready' : 'empty'}
+        aria-label={t('transcript')}
+    >
+        {#if transcriptionError}<p class="qm-audio-hint" role="status">{transcriptionError}</p>{/if}
+        {#if hint}<p class="qm-audio-hint" role="status">{hint}</p>{/if}
+        {#if pending && transcriptionConfigured && onretry}<Button label={t('retryTranscription')} onclick={onretry} />
+        {:else if pending && !transcriptionConfigured && onsettings}<Button
+                label={t('transcriptOpenSettings')}
+                onclick={onsettings}
+            />{/if}
+        {#if editing}<textarea aria-label={t('transcript')} bind:value={draft} disabled={saving}></textarea>
+            <Button
+                label={t(saving ? 'saving' : 'saveTranscript')}
+                disabled={saving || !draft.trim()}
+                onclick={saveTranscript}
+            />
+            <Button label={t('cancel')} disabled={saving} onclick={() => (editing = false)} />
+        {:else if transcript}<p>{transcript}</p>
+            {#if ontranscript}<Button
+                    label={t('editTranscript')}
+                    onclick={() => {
+                        draft = transcript;
+                        editing = true;
+                    }}
+                />{/if}{/if}
+        {#if error}<p role="alert">{error}</p>{/if}
+    </section>{/if}
 
 <style>
+    :global(.qm-audio-expand) {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--qm-text-secondary);
+        font-size: 12px;
+    }
+    .qm-audio-transcript {
+        padding: 8px 0;
+        font-size: 14px;
+        line-height: 24px;
+    }
+    .qm-audio-transcript p {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+    .qm-audio-transcript textarea {
+        width: 100%;
+        min-height: 120px;
+        box-sizing: border-box;
+        font: inherit;
+        color: var(--qm-text);
+        background: var(--qm-bg);
+        border: 1px solid var(--qm-border);
+        border-radius: 8px;
+        padding: 8px;
+    }
     .qm-audio-player {
         display: flex;
         align-items: center;
@@ -79,10 +232,33 @@
     .qm-audio-player :global(button) {
         flex-shrink: 0;
     }
-    .qm-audio-progress {
+    .qm-audio-hint {
+        color: var(--qm-text-secondary);
+        font-size: 12px;
+    }
+    .qm-audio-waveform {
+        position: relative;
         flex: 1;
-        width: 0;
         min-width: 24px;
+        height: 44px;
+    }
+    .qm-audio-waveform svg {
+        position: absolute;
+        inset: 8px 0;
+        width: 100%;
+        height: 28px;
+        pointer-events: none;
+    }
+    .qm-audio-waveform:focus-within {
+        outline: 2px solid var(--qm-brand-bright);
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+    .qm-audio-progress {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        width: 100%;
         height: 44px;
         margin: 0;
         padding: 0;
@@ -90,30 +266,6 @@
         -webkit-appearance: none;
         background: transparent;
         cursor: pointer;
-    }
-    .qm-audio-progress::-webkit-slider-runnable-track {
-        height: 2px;
-        border-radius: 1px;
-        background: var(--qm-border-strong);
-    }
-    .qm-audio-progress::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        width: 10px;
-        height: 10px;
-        margin-top: -4px;
-        border-radius: 50%;
-        background: var(--qm-brand-bright);
-    }
-    .qm-audio-progress::-moz-range-track {
-        height: 2px;
-        background: var(--qm-border-strong);
-    }
-    .qm-audio-progress::-moz-range-thumb {
-        width: 10px;
-        height: 10px;
-        border: 0;
-        border-radius: 50%;
-        background: var(--qm-brand-bright);
     }
     .qm-audio-progress:disabled {
         cursor: default;

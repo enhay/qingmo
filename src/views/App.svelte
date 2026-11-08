@@ -121,7 +121,11 @@
         try {
             const result = await repository.list({ ...filter, order: listOrder, offset: reset ? 0 : items.length });
             if (dead || token !== serial) return;
-            const counts = await repository.referenceCounts(result.items);
+            const [counts, summaries] = await Promise.all([
+                repository.referenceCounts(result.items),
+                repository.referenceSummaries(result.items)
+            ]);
+            for (const memo of result.items) memo.references = summaries[memo.id] || [];
             if (dead || token !== serial) return;
             referenceCounts = reset ? counts : { ...referenceCounts, ...counts };
             items = reset ? result.items : items.concat(result.items);
@@ -693,6 +697,10 @@
                         onmenu={memoMenu}
                         onimage={image}
                     />{:else}<MemoCard
+                        onsavetranscript={options.saveTranscript}
+                        transcriptionConfigured={!!(
+                            shared.settings.tencentSecretId && shared.settings.tencentSecretKey
+                        )}
                         {memo}
                         {t}
                         {renderMarkdown}

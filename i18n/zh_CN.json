@@ -354,5 +354,18 @@
   "remarkAdded": "备注已添加",
   "todoSearchNotes": "搜索要加入的笔记",
   "todoNoNotes": "没有找到笔记",
-  "saving": "正在保存…"
+  "saving": "正在保存…",
+  "referencedBy": "被引用",
+  "referencesTo": "引用",
+  "transcript": "识别文字",
+  "editTranscript": "修改识别文字",
+  "saveTranscript": "保存识别文字",
+  "expandTranscript": "展开识别文字",
+  "collapseTranscript": "收起识别文字",
+  "audioMore": "更多",
+  "transcriptSaveFailed": "识别文字保存失败，请重试",
+  "audioSeconds": "{seconds}″",
+  "transcriptPendingHint": "这段录音还没有识别文字。",
+  "transcriptSettingsHint": "设置转写后，可以查看识别文字。",
+  "transcriptOpenSettings": "设置转写"
 }

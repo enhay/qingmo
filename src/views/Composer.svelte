@@ -397,7 +397,7 @@
                 signal: controller.signal
             });
             if (!dead && !controller.signal.aborted && id === draftId) {
-                editor.applyTranscription(segment.key, text, { atCursor: true });
+                editor.applyTranscription(segment.key, text);
                 value = editor.value();
                 syncAudio();
                 flushDraft();
@@ -747,15 +747,16 @@
         </div>{/if}
     <div class="qm-audio-drafts">
         {#each audioRows as segment (segment.key)}<div class="qm-audio-draft">
-                <AudioPlayer path={segment.path} {t} />{#if transcribing[segment.key]}<span role="status"
-                        >{t('transcribing')}</span
-                    >{:else if segment.pending}{#if !shared.settings.tencentSecretId || !shared.settings.tencentSecretKey}<Button
-                            label={t('configureTranscription')}
-                            onclick={() => onsettings()}
-                        />{:else}<span>{t(audioErrors[segment.key] || 'pendingTranscription')}</span><Button
-                            label={t('retryTranscription')}
-                            onclick={() => transcribe(segment)}
-                        />{/if}{/if}<Button
+                <AudioPlayer
+                    path={segment.path}
+                    {t}
+                    pending={segment.pending && !transcribing[segment.key]}
+                    transcriptionConfigured={!!(shared.settings.tencentSecretId && shared.settings.tencentSecretKey)}
+                    transcriptionError={audioErrors[segment.key] ? t(audioErrors[segment.key]) : ''}
+                    onretry={() => transcribe(segment)}
+                    onsettings={() => onsettings()}
+                />
+                {#if transcribing[segment.key]}<span role="status">{t('transcribing')}</span>{/if}<Button
                     label={t('removeAudio')}
                     icon="close"
                     disabled={busy}

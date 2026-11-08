@@ -190,6 +190,12 @@ export default class QingMoPlugin extends Plugin {
             insights: this.insights,
             todos: this.todos,
             onNotesChanged: () => this.refreshViews(),
+            saveTranscript: async (memoId, audioId, text) => {
+                if (this.shared.drafts[memoId])
+                    throw Object.assign(new Error('MEMO_EDIT_DRAFT'), { code: 'MEMO_EDIT_DRAFT' });
+                await this.repository.updateTranscript(memoId, audioId, text);
+                this.refreshViews();
+            },
             nativeMobile: this.mobile,
             previewReference: (id, event) => {
                 const config = window.siyuan.config.editor;
@@ -296,7 +302,7 @@ export default class QingMoPlugin extends Plugin {
                 const current = await this.repository.get(id);
                 if (!current || current.markdown !== baseline)
                     throw Object.assign(new Error('MEMO_CHANGED'), { code: 'MEMO_CHANGED' });
-                editor.applyTranscription(segment.key, text, { atCursor: false });
+                editor.applyTranscription(segment.key, text);
                 await this.repository.save({ id, text: editor.value(), images: [] }, this.settings);
                 baseline = (await this.repository.get(id)).markdown;
             }

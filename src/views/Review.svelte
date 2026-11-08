@@ -103,6 +103,8 @@
             }
             referenceCount = result ? (await repository.referenceCounts([result]))[result.id] || 0 : 0;
             if (!valid()) return;
+            if (result) result.references = (await repository.referenceSummaries([result]))[result.id] || [];
+            if (!valid()) return;
             memo = result;
             state = result ? 'ready' : 'empty';
         } catch {
@@ -238,6 +240,8 @@
             </p>{/if}
         <div class="qm-review-stack">
             <MemoCard
+                onsavetranscript={options.saveTranscript}
+                transcriptionConfigured={!!(shared.settings.tencentSecretId && shared.settings.tencentSecretKey)}
                 {memo}
                 {desktop}
                 {onedit}

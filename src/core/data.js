@@ -424,6 +424,78 @@ class MemoRepository {
     async backlinkDefinitions(id) {
         return this.request('/api/block/getRefIDs', { id, notebook: '' });
     }
+    async referenceSummaries(memos) {
+        if (!memos.length) return {};
+        const ids = memos.map(memo => literal(memo.id)).join(',');
+        const rows = await this.sql(`WITH RECURSIVE
+            members(owner,id) AS (
+                SELECT id,id FROM blocks WHERE id IN (${ids})
+                UNION ALL SELECT m.owner,b.id FROM blocks b JOIN members m ON b.parent_id=m.id
+            ), relations AS (
+                SELECT m.owner AS memoId,r.block_id AS sourceId,r.def_block_id AS targetId,
+                       r.def_block_id=m.owner AS incoming
+                FROM members m JOIN refs r ON r.block_id=m.id OR (m.id=m.owner AND r.def_block_id=m.owner)
+            ), excerpts(owner,id) AS (
+                SELECT sourceId,sourceId FROM relations UNION SELECT targetId,targetId FROM relations
+                UNION ALL SELECT e.owner,b.id FROM blocks b JOIN excerpts e ON b.parent_id=e.id
+            )
+            SELECT r.*,b.created AS sourceCreated,d.created AS targetCreated,
+                (SELECT group_concat(c.content,' ') FROM excerpts e JOIN blocks c ON c.id=e.id
+                 WHERE e.owner=r.sourceId AND NOT EXISTS (SELECT 1 FROM blocks child WHERE child.parent_id=c.id)) AS sourceContent,
+                (SELECT group_concat(c.content,' ') FROM excerpts e JOIN blocks c ON c.id=e.id
+                 WHERE e.owner=r.targetId AND NOT EXISTS (SELECT 1 FROM blocks child WHERE child.parent_id=c.id)) AS targetContent
+            FROM relations r JOIN blocks b ON b.id=r.sourceId JOIN blocks d ON d.id=r.targetId
+            ORDER BY b.created,r.sourceId`);
+        return Object.fromEntries(
+            memos.map(memo => [
+                memo.id,
+                rows
+                    .filter(row => row.memoId === memo.id)
+                    .map(row => ({
+                        id: row.incoming ? row.sourceId : row.targetId,
+                        created: row.incoming ? row.sourceCreated : row.targetCreated,
+                        content: row.incoming ? row.sourceContent : row.targetContent,
+                        incoming: Boolean(row.incoming)
+                    }))
+                    .filter(
+                        (row, index, all) =>
+                            all.findIndex(other => other.id === row.id && other.incoming === row.incoming) === index
+                    )
+            ])
+        );
+    }
+
+    async updateTranscript(memoId, audioId, text) {
+        if (typeof text !== 'string' || !text.trim()) throw new Error('MEMO_EMPTY');
+        const memo = await this.get(memoId);
+        if (!memo || memo.external) throw new Error('MEMO_NOT_EDITABLE');
+        const template = this.doc.createElement('template');
+        template.innerHTML = memo.dom;
+        const audio = [...template.content.querySelectorAll('[data-type="NodeAudio"]')].find(
+            node => node.getAttribute('data-node-id') === audioId
+        );
+        const paragraph = audio?.nextElementSibling;
+        if (
+            audio?.getAttribute('custom-qingmo-transcript') !== 'next' ||
+            paragraph?.getAttribute('data-type') !== 'NodeParagraph'
+        )
+            throw new Error('MEMO_CHANGED');
+        const id = paragraph.getAttribute('data-node-id');
+        const attrs = await this.request('/api/attr/getBlockAttrs', { id });
+        const ial = Object.entries({ ...attrs, id })
+            .filter(([key]) => /^[\w-]+$/.test(key))
+            .map(
+                ([key, value]) =>
+                    `${key}="${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}"`
+            )
+            .join(' ');
+        if (this.history) await this.history.snapshot(memo);
+        const escaped = text
+            .trim()
+            .replace(/[\\`*_[\]{}<>#~|.!()+-]/g, '\\$&')
+            .replace(/\n/g, '  \n');
+        await this.request('/api/block/updateBlock', { id, dataType: 'markdown', data: escaped + '\n{: ' + ial + '}' });
+    }
     async referenceCandidates(keyword = '', exclude = '') {
         const [local, native] = await Promise.all([
             this.list({ keyword, order: 'newest' }),
