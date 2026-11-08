@@ -20,6 +20,9 @@
         const controller = new AbortController();
         let active = true;
         peaks = [];
+        decodedDuration = null;
+        nativeDuration = null;
+        elapsed = 0;
         hinted = false;
         hint = '';
         expanded = false;
@@ -41,7 +44,11 @@
                         return peak;
                     });
                     const maximum = Math.max(...values);
-                    if (active) peaks = values.map(value => (maximum ? value / maximum : 0));
+                    if (active) {
+                        peaks = values.map(value => (maximum ? value / maximum : 0));
+                        decodedDuration =
+                            Number.isFinite(buffer.duration) && buffer.duration > 0 ? buffer.duration : null;
+                    }
                 } catch {
                     // Some playable recording formats cannot be decoded by Web Audio.
                     // Playback remains available through the native audio element.
@@ -79,9 +86,12 @@
     }
     let audio,
         playing = $state(false),
-        duration = $state(null),
+        nativeDuration = $state(null),
+        decodedDuration = $state(null),
         elapsed = $state(0),
         failed = $state(false);
+    const duration = $derived(nativeDuration ?? decodedDuration);
+    const progress = $derived(duration ? Math.max(0, Math.min(1, elapsed / duration)) : 0);
     const clock = value => t('audioSeconds', { seconds: Math.ceil(value) });
     function seek(event) {
         if (!audio || !duration) return;
@@ -107,7 +117,7 @@
         src={safeURL(path, true)}
         preload="metadata"
         ondurationchange={() =>
-            (duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null)}
+            (nativeDuration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null)}
         ontimeupdate={() => (elapsed = audio.currentTime)}
         onplay={() => (playing = true)}
         onpause={() => (playing = false)}
@@ -115,7 +125,7 @@
         onerror={() => (failed = true)}
     ></audio>
     <Button label={t(playing ? 'pauseAudio' : 'playAudio')} icon={playing ? 'pause' : 'play'} onclick={toggle} />
-    <div class="qm-audio-waveform">
+    <div class="qm-audio-waveform" data-progress={progress}>
         <svg viewBox="0 0 192 28" preserveAspectRatio="none" aria-hidden="true">
             {#if peaks.length}{#each peaks as peak, index}<rect
                         x={index * 4}
@@ -123,12 +133,13 @@
                         width="2"
                         height={Math.max(2, peak * 24)}
                         rx="1"
-                        fill={duration && (index + 0.5) / peaks.length <= elapsed / duration
+                        fill={duration && (index + 0.5) / peaks.length <= progress
                             ? 'var(--qm-brand-bright)'
                             : 'var(--qm-border-strong)'}
                     />{/each}
             {:else}<path d="M0 14H192" stroke="var(--qm-border-strong)" stroke-width="2" />{/if}
         </svg>
+        <span class="qm-audio-cursor" style:left={`${progress * 100}%`} aria-hidden="true"></span>
         <input
             class="qm-audio-progress"
             type="range"
@@ -249,6 +260,16 @@
         height: 28px;
         pointer-events: none;
     }
+    .qm-audio-cursor {
+        position: absolute;
+        top: 6px;
+        bottom: 6px;
+        width: 2px;
+        border-radius: 1px;
+        background: var(--qm-text);
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
     .qm-audio-waveform:focus-within {
         outline: 2px solid var(--qm-brand-bright);
         outline-offset: 2px;
@@ -285,21 +306,15 @@
         overflow-wrap: anywhere;
     }
     :global(.qm-root[data-layout='desktop']) .qm-audio-player {
-        position: relative;
-        isolation: isolate;
-        background: transparent;
+        width: 280px;
+        max-width: 100%;
+        flex: 0 1 280px;
+        box-sizing: border-box;
         gap: 6px;
-        padding: 0 4px;
-        margin: 4px 0;
-    }
-    :global(.qm-root[data-layout='desktop']) .qm-audio-player::before {
-        content: '';
-        position: absolute;
-        inset: 6px 0;
-        z-index: -1;
-        border-radius: 6px;
-        background: var(--qm-audio-bg);
-        pointer-events: none;
+        padding: 2px 8px;
+        margin: 6px 0;
+        border: 1px solid var(--qm-border);
+        border-radius: 16px;
     }
     :global(.qm-root[data-layout='desktop']) .qm-audio-player :global(button svg) {
         width: 16px;
