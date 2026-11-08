@@ -1,5 +1,6 @@
 <script>
     import Button from './Button.svelte';
+    import Icon from './Icon.svelte';
     import { safeURL } from '../views/context.js';
     let {
         path,
@@ -158,7 +159,8 @@
             class="qm-audio-expand"
             label={t(expanded ? 'collapseTranscript' : 'expandTranscript')}
             aria-expanded={expanded}
-            onclick={expand}><span>{t('audioMore')}</span><span aria-hidden="true">{expanded ? '⌃' : '⌄'}</span></Button
+            onclick={expand}
+            ><span>{t('audioMore')}</span><span class="qm-audio-chevron"><Icon name="chevron" /></span></Button
         >{/if}
     {#if failed}<span class="qm-audio-status" role="status">{t('audioPlaybackFailed')}</span>
     {/if}
@@ -194,12 +196,34 @@
     </section>{/if}
 
 <style>
-    :global(.qm-audio-expand) {
+    .qm-audio-player :global(.qm-audio-expand) {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 4px;
+        width: 56px;
+        min-width: 56px;
+        box-sizing: border-box;
+        padding: 0 6px;
+        white-space: nowrap;
         color: var(--qm-text-secondary);
         font-size: 12px;
+        line-height: 16px;
+    }
+    .qm-audio-chevron {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 16px;
+        width: 16px;
+        height: 16px;
+        transform: rotate(90deg);
+    }
+    .qm-audio-chevron :global(svg) {
+        width: 16px;
+        height: 16px;
+    }
+    :global(.qm-audio-expand[aria-expanded='true']) .qm-audio-chevron {
+        transform: rotate(-90deg);
     }
     .qm-audio-time + :global(.qm-audio-expand) {
         margin-inline-start: 10px;
@@ -309,9 +333,9 @@
         overflow-wrap: anywhere;
     }
     :global(.qm-root[data-layout='desktop']) .qm-audio-player {
-        width: 280px;
+        width: 320px;
         max-width: 100%;
-        flex: 0 1 280px;
+        flex: 0 1 320px;
         box-sizing: border-box;
         gap: 6px;
         padding: 2px 8px;
