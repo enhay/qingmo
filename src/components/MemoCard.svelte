@@ -9,6 +9,7 @@
     import AudioPlayer from './AudioPlayer.svelte';
     let {
         memo,
+        editorContent,
         audioService,
         t,
         renderMarkdown,
@@ -31,7 +32,7 @@
         referenceCount = 0
     } = $props();
     let card,
-        body,
+        body = $state(),
         cancelPreview,
         collapsed = $state(true),
         clipped = $state(false);
@@ -121,12 +122,15 @@
     $effect(() => {
         rendered;
         collapseLongMemos;
+        editorContent;
+        body;
         tick().then(() => {
             if (body && collapsed) clipped = body.scrollHeight > body.clientHeight + 12;
         });
     });
     $effect(() => () => cancelPreview?.());
     function context(event) {
+        if (event.target.closest('.qm-card-editor')) return;
         const selection = card.ownerDocument.defaultView.getSelection();
         const text =
             selection &&
@@ -147,6 +151,7 @@
     class="qm-card"
     class:qm-review-card={review}
     data-id={memo.id}
+    data-state={editorContent ? 'editing' : 'reading'}
     tabindex="-1"
     oncontextmenu={context}
 >
@@ -166,120 +171,125 @@
             onclick={e => onmenu(memo, e.currentTarget)}
         />
     </div>
-    {#if memo.type === 'd'}<Button label={t('openNative')} class="qm-document-title" onclick={() => openBlock(memo.id)}
-            >{memo.source}</Button
-        >{/if}
-    {#if memo.external && memo.type !== 'd' && !memo.qingmoDay}<Button
-            label={t('source', { title: memo.source || '' })}
-            class="qm-source"
-            onclick={() => openBlock(memo.id)}
-        />{/if}
-    <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-    <div
-        bind:this={body}
-        class="qm-body"
-        class:qm-collapsed={collapseLongMemos && collapsed && !review}
-        class:qm-clipped={collapseLongMemos && clipped && !review}
-        onpointerover={e => {
-            const link = e.target.closest('a[href^="siyuan://blocks/"]');
-            const id = link?.getAttribute('href')?.match(/^siyuan:\/\/blocks\/(\d{14}-[a-z0-9]{7})$/)?.[1];
-            if (id && !link.contains(e.relatedTarget)) {
-                cancelPreview?.();
-                cancelPreview = previewReference?.(id, {
-                    currentTarget: link,
-                    clientX: e.clientX,
-                    clientY: e.clientY,
-                    ctrlKey: e.ctrlKey,
-                    metaKey: e.metaKey
-                });
-            }
-        }}
-        onpointerout={e => {
-            if (e.target.closest('a[href^="siyuan://blocks/"]')) cancelPreview?.();
-        }}
-        ondblclick={e => {
-            if (desktop && !e.target.closest('a,button,[data-tag],img,audio,video')) onedit?.(memo);
-        }}
-        onclick={e => {
-            const tag = e.target.closest('[data-tag]');
-            if (tag) choose({ tag: tag.dataset.tag });
-            const link = e.target.closest('a');
-            const id = link?.getAttribute('href')?.match(/^siyuan:\/\/blocks\/(\d{14}-[a-z0-9]{7})$/)?.[1];
-            if (id) {
-                e.preventDefault();
-                openBlock(id);
-            }
-        }}
-    >
-        {#if renderMarkdown}{@html rendered.html}{:else}{parsed.text}{/if}
-    </div>
-    {#if collapseLongMemos && clipped && !review}<Button
-            label={t(collapsed ? 'expand' : 'collapse')}
-            class="qm-expand"
-            aria-expanded={!collapsed}
-            onclick={() => (collapsed = !collapsed)}
-        />{/if}
-    {#each rendered.audio as segment}<AudioPlayer
-            path={segment.path}
-            {audioService}
-            {t}
-            pending={segment.pending}
-            {transcriptionConfigured}
-            transcript={segment.transcript}
-            onretry={!onretrytranscription
-                ? undefined
-                : notifyCost => onretrytranscription(memo, segment.id, notifyCost)}
-            onsettings={ontranscriptionsettings}
-        />{/each}
-    {#if memo.type === 'd' || !rendered.hasTags}<div class="qm-card-tags">
-            {#each (memo.tags || []).filter(tag => tag !== COLLECT_TAG) as tag}<button
-                    type="button"
-                    class="qm-inline-tag"
-                    onclick={() => choose({ tag })}>#{tag}</button
+    {#if editorContent}<div class="qm-card-editor">{@render editorContent(memo)}</div>{:else}
+        {#if memo.type === 'd'}<Button
+                label={t('openNative')}
+                class="qm-document-title"
+                onclick={() => openBlock(memo.id)}>{memo.source}</Button
+            >{/if}
+        {#if memo.external && memo.type !== 'd' && !memo.qingmoDay}<Button
+                label={t('source', { title: memo.source || '' })}
+                class="qm-source"
+                onclick={() => openBlock(memo.id)}
+            />{/if}
+        <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+        <div
+            bind:this={body}
+            class="qm-body"
+            class:qm-collapsed={collapseLongMemos && collapsed && !review}
+            class:qm-clipped={collapseLongMemos && clipped && !review}
+            onpointerover={e => {
+                const link = e.target.closest('a[href^="siyuan://blocks/"]');
+                const id = link?.getAttribute('href')?.match(/^siyuan:\/\/blocks\/(\d{14}-[a-z0-9]{7})$/)?.[1];
+                if (id && !link.contains(e.relatedTarget)) {
+                    cancelPreview?.();
+                    cancelPreview = previewReference?.(id, {
+                        currentTarget: link,
+                        clientX: e.clientX,
+                        clientY: e.clientY,
+                        ctrlKey: e.ctrlKey,
+                        metaKey: e.metaKey
+                    });
+                }
+            }}
+            onpointerout={e => {
+                if (e.target.closest('a[href^="siyuan://blocks/"]')) cancelPreview?.();
+            }}
+            ondblclick={e => {
+                if (desktop && !e.target.closest('a,button,[data-tag],img,audio,video')) onedit?.(memo);
+            }}
+            onclick={e => {
+                const tag = e.target.closest('[data-tag]');
+                if (tag) choose({ tag: tag.dataset.tag });
+                const link = e.target.closest('a');
+                const id = link?.getAttribute('href')?.match(/^siyuan:\/\/blocks\/(\d{14}-[a-z0-9]{7})$/)?.[1];
+                if (id) {
+                    e.preventDefault();
+                    openBlock(id);
+                }
+            }}
+        >
+            {#if renderMarkdown}{@html rendered.html}{:else}{parsed.text}{/if}
+        </div>
+        {#if collapseLongMemos && clipped && !review}<Button
+                label={t(collapsed ? 'expand' : 'collapse')}
+                class="qm-expand"
+                aria-expanded={!collapsed}
+                onclick={() => (collapsed = !collapsed)}
+            />{/if}
+        {#each rendered.audio as segment}<AudioPlayer
+                path={segment.path}
+                {audioService}
+                {t}
+                pending={segment.pending}
+                {transcriptionConfigured}
+                transcript={segment.transcript}
+                onretry={!onretrytranscription
+                    ? undefined
+                    : notifyCost => onretrytranscription(memo, segment.id, notifyCost)}
+                onsettings={ontranscriptionsettings}
+            />{/each}
+        {#if memo.type === 'd' || !rendered.hasTags}<div class="qm-card-tags">
+                {#each (memo.tags || []).filter(tag => tag !== COLLECT_TAG) as tag}<button
+                        type="button"
+                        class="qm-inline-tag"
+                        onclick={() => choose({ tag })}>#{tag}</button
+                    >{/each}
+            </div>{/if}
+        <div class="qm-images">
+            {#each (memo.images || parsed.images).filter(p => safeURL(p, true)) as path, index}<Button
+                    label={t('viewImage')}
+                    class="qm-image-button"
+                    onclick={() =>
+                        onimage(
+                            (memo.images || parsed.images).filter(p => safeURL(p, true)),
+                            index
+                        )}><img src={safeURL(path, true)} alt={t('attachedImage')} loading="lazy" /></Button
                 >{/each}
-        </div>{/if}
-    <div class="qm-images">
-        {#each (memo.images || parsed.images).filter(p => safeURL(p, true)) as path, index}<Button
-                label={t('viewImage')}
-                class="qm-image-button"
-                onclick={() =>
-                    onimage(
-                        (memo.images || parsed.images).filter(p => safeURL(p, true)),
-                        index
-                    )}><img src={safeURL(path, true)} alt={t('attachedImage')} loading="lazy" /></Button
-            >{/each}
-    </div>
-    {#if memo.references?.length}<div class="qm-reference-list">
-            {#each memo.references as reference}<button
-                    type="button"
-                    class="qm-reference-row"
-                    onclick={() => openBlock(reference.id)}
-                    onpointerover={event => {
-                        cancelPreview?.();
-                        cancelPreview = previewReference?.(reference.id, event);
-                    }}
-                    onpointerout={() => cancelPreview?.()}
-                >
-                    <span
-                        class="qm-reference-direction"
-                        aria-label={t(reference.incoming ? 'referencedBy' : 'referencesTo')}
-                        >{reference.incoming ? '↘' : '↖'}</span
+        </div>
+        {#if memo.references?.length}<div class="qm-reference-list">
+                {#each memo.references as reference}<button
+                        type="button"
+                        class="qm-reference-row"
+                        onclick={() => openBlock(reference.id)}
+                        onpointerover={event => {
+                            cancelPreview?.();
+                            cancelPreview = previewReference?.(reference.id, event);
+                        }}
+                        onpointerout={() => cancelPreview?.()}
                     >
-                    <span class="qm-reference-summary"
-                        ><time
-                            >{String(reference.created).slice(0, 4)}-{String(reference.created).slice(4, 6)}-{String(
-                                reference.created
-                            ).slice(6, 8)}</time
-                        >：{reference.content}</span
-                    >
-                </button>{/each}
-        </div>{:else if referenceCount > 0}<Button
-            label={t('referencedCount', { count: referenceCount })}
-            icon="link"
-            class="qm-reference-count"
-            onclick={event => showBacklinks?.(memo.id, event)}
-            ><span>{t('referencedCount', { count: referenceCount })}</span></Button
-        >{/if}
+                        <span
+                            class="qm-reference-direction"
+                            aria-label={t(reference.incoming ? 'referencedBy' : 'referencesTo')}
+                            >{reference.incoming ? '↘' : '↖'}</span
+                        >
+                        <span class="qm-reference-summary"
+                            ><time
+                                >{String(reference.created).slice(0, 4)}-{String(reference.created).slice(
+                                    4,
+                                    6
+                                )}-{String(reference.created).slice(6, 8)}</time
+                            >：{reference.content}</span
+                        >
+                    </button>{/each}
+            </div>{:else if referenceCount > 0}<Button
+                label={t('referencedCount', { count: referenceCount })}
+                icon="link"
+                class="qm-reference-count"
+                onclick={event => showBacklinks?.(memo.id, event)}
+                ><span>{t('referencedCount', { count: referenceCount })}</span></Button
+            >{/if}
+    {/if}
 </article>
 
 <style>

@@ -21,6 +21,9 @@
         choose,
         onmenu,
         onedit,
+        editingId = '',
+        editorContent,
+        beforeNavigate = () => true,
         desktop = false,
         onimage,
         oninsight,
@@ -129,7 +132,7 @@
         return () => (live = false);
     });
     async function step(delta) {
-        if (state === 'loading') return;
+        if (state === 'loading' || !beforeNavigate()) return;
         if (mode === 'random') {
             if (delta < 0) {
                 if (trailIndex <= 0) return;
@@ -156,6 +159,14 @@
             }
         } else index = Math.max(0, Math.min(ids.length - 1, index + delta));
         await refresh();
+    }
+    export function setReferences(counts, summaries) {
+        if (!memo) return;
+        if (Object.hasOwn(counts, memo.id)) referenceCount = counts[memo.id];
+        if (Object.hasOwn(summaries, memo.id)) memo = { ...memo, references: summaries[memo.id] };
+    }
+    export function replaceMemo(next) {
+        if (next?.id === memo?.id) memo = next;
     }
     export function navigate(delta) {
         if (mode === 'daily' || mode === 'random') step(delta);
@@ -242,6 +253,7 @@
             </p>{/if}
         <div class="qm-review-stack">
             <MemoCard
+                editorContent={desktop && memo.id === editingId ? editorContent : undefined}
                 audioService={options.audioService}
                 {onretrytranscription}
                 {ontranscriptionsettings}

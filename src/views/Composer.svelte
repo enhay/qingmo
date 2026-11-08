@@ -9,7 +9,7 @@
     import AudioPlayer from '../components/AudioPlayer.svelte';
     const { options, shared } = getContext(CONTEXT),
         { repository, t, renderMarkdown, renderBlockDOM, openBlock, beforeCompose } = options;
-    let { layout, stats, onclose, onopen, onnotify, onsaved, onsettings } = $props();
+    let { layout, stats, initialMemo = null, onclose, onopen, onnotify, onsaved, onsettings } = $props();
     let sheet,
         file,
         editor,
@@ -244,6 +244,11 @@
         }
         if (busy || uploading) return;
         stopRequests();
+        if (initialMemo) {
+            flushDraft();
+            onclose();
+            return;
+        }
         if (inline) {
             if (draftId !== 'new') compose();
             else element?.blur();
@@ -480,6 +485,11 @@
         } catch {
             onnotify('draftUnavailable');
         }
+        if (initialMemo) {
+            stale = true;
+            await onsaved(savedId, hasPending);
+            return;
+        }
         busy = false;
         editor.load('');
         hasContent = false;
@@ -668,7 +678,11 @@
     function ready(api, node) {
         editor = api;
         element = node;
-        if (inline) loadDraft();
+        if (inline) loadDraft(initialMemo);
+        if (initialMemo) tick().then(() => element.focus({ preventScroll: true }));
+    }
+    export function focus() {
+        element?.focus({ preventScroll: true });
     }
     function selection(api) {
         if (formatOpen) formatCaret = api.captureCaret();

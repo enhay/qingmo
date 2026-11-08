@@ -2805,3 +2805,9 @@
     outline: 2px solid var(--qm-brand);
     outline-offset: 2px;
 }
+
+.qm-root[data-layout='desktop'] .qm-card-editor .qm-sheet {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}

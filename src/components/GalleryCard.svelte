@@ -3,7 +3,7 @@
     import { historyPlainText } from '../core/history.js';
     import { hideCollectionTag } from '../core/render.js';
     import Button from './Button.svelte';
-    let { memo, t, onmenu, onimage } = $props();
+    let { memo, t, onmenu, onimage, editorContent } = $props();
     let images = $derived(memo.images.filter(path => safeURL(path, true)));
     let excerpt = $derived.by(() => {
         const template = document.createElement('template');
@@ -14,24 +14,38 @@
     let date = $derived(String(memo.created || ''));
 </script>
 
-<article class="qm-gallery-card" data-id={memo.id}>
-    <button type="button" class="qm-gallery-image" aria-label={t('viewImage')} onclick={() => onimage(images, 0)}>
-        <img src={safeURL(images[0], true)} alt={t('attachedImage')} loading="lazy" />
-        {#if images.length > 1}<span>{images.length}</span>{/if}
-    </button>
-    <div class="qm-gallery-detail">
-        <p>{excerpt}</p>
-        <div>
-            <time
-                >{#if memo.pinned}{t('pinnedLabel')} ·
-                {/if}{date.slice(0, 4)}-{date.slice(4, 6)}-{date.slice(6, 8)}
-                {date.slice(8, 10)}:{date.slice(10, 12)}</time
-            ><Button label={t('memoActions')} icon="more" onclick={event => onmenu(memo, event.currentTarget)} />
+<article
+    class="qm-gallery-card"
+    class:qm-gallery-editing={!!editorContent}
+    data-id={memo.id}
+    data-state={editorContent ? 'editing' : 'reading'}
+    tabindex="-1"
+>
+    {#if editorContent}<div class="qm-card-editor qm-gallery-editor">{@render editorContent(memo)}</div>{:else}
+        <button type="button" class="qm-gallery-image" aria-label={t('viewImage')} onclick={() => onimage(images, 0)}>
+            <img src={safeURL(images[0], true)} alt={t('attachedImage')} loading="lazy" />
+            {#if images.length > 1}<span>{images.length}</span>{/if}
+        </button>
+        <div class="qm-gallery-detail">
+            <p>{excerpt}</p>
+            <div>
+                <time
+                    >{#if memo.pinned}{t('pinnedLabel')} ·
+                    {/if}{date.slice(0, 4)}-{date.slice(4, 6)}-{date.slice(6, 8)}
+                    {date.slice(8, 10)}:{date.slice(10, 12)}</time
+                ><Button label={t('memoActions')} icon="more" onclick={event => onmenu(memo, event.currentTarget)} />
+            </div>
         </div>
-    </div>
+    {/if}
 </article>
 
 <style>
+    .qm-gallery-editing {
+        grid-column: 1 / -1;
+    }
+    .qm-gallery-editor {
+        padding: 16px;
+    }
     .qm-gallery-card {
         overflow: hidden;
         border-radius: 14px;

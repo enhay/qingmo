@@ -49,6 +49,9 @@
         composeSlot = $state(),
         overlay = $state(),
         composer = $state(),
+        cardComposer = $state(),
+        editingId = $state(''),
+        editingScope = $state('stream'),
         review = $state();
     let layout = $state('mobile'),
         theme = $state('light'),
@@ -127,32 +130,32 @@
             status = '';
             loading = false;
             if (reset) referenceCounts = {};
-            try {
-                const [counts, summaries] = await Promise.all([
-                    repository.referenceCounts(result.items),
-                    repository.referenceSummaries(result.items)
-                ]);
-                if (dead || token !== serial) return;
-                referenceCounts = { ...referenceCounts, ...counts };
-                items = items.map(memo =>
-                    Object.hasOwn(summaries, memo.id) ? { ...memo, references: summaries[memo.id] } : memo
-                );
-            } catch {
-                if (!dead && token === serial) notify('referencesFailed');
-            }
+            await refreshReferences(result.items, token);
         } catch {
             if (token === serial && !dead) notify('loadFailed');
         } finally {
             if (token === serial && request === pageRequest) loading = false;
         }
     }
+    async function refreshReferences(memos, token = serial) {
+        try {
+            const [counts, summaries] = await Promise.all([
+                repository.referenceCounts(memos),
+                repository.referenceSummaries(memos)
+            ]);
+            if (dead || token !== serial) return;
+            referenceCounts = { ...referenceCounts, ...counts };
+            items = items.map(memo =>
+                Object.hasOwn(summaries, memo.id) ? { ...memo, references: summaries[memo.id] } : memo
+            );
+            review?.setReferences?.(counts, summaries);
+        } catch {
+            if (!dead && token === serial) notify('referencesFailed');
+        }
+    }
     let refreshVersion = 0;
-    export async function refresh() {
-        shared.notesChanged();
-        review?.refresh?.();
-        const version = ++refreshVersion;
+    async function refreshSupplementary(version) {
         await Promise.all([
-            load(true),
             (async () => {
                 try {
                     const tasks = await options.todos.list();
@@ -171,7 +174,77 @@
             })()
         ]);
     }
+    export async function refresh() {
+        shared.notesChanged();
+        if (editingId) {
+            await Promise.all([refreshReferences(items), refreshSupplementary(++refreshVersion)]);
+            return;
+        }
+        review?.refresh?.();
+        await Promise.all([load(true), refreshSupplementary(++refreshVersion)]);
+    }
+    function releaseInlineEdit() {
+        if (cardComposer?.releaseComposer() === false) return false;
+        editingId = '';
+        return true;
+    }
+    async function editInPlace(memo) {
+        if (shared.transcription[memo.id]) {
+            notify('transcribing');
+            return;
+        }
+        if (!composer?.canEdit(parseMemoMarkdown(memo.markdown).text, memo.dom)) {
+            openBlock(memo.id);
+            return;
+        }
+        if (editingId === memo.id && editingScope === (reviewMode ? 'review' : 'stream')) {
+            cardComposer?.focus();
+            return;
+        }
+        if (
+            composer?.releaseComposer() === false ||
+            (options.beforeCompose && !options.beforeCompose()) ||
+            !releaseInlineEdit()
+        )
+            return;
+        editingScope = reviewMode ? 'review' : 'stream';
+        editingId = memo.id;
+    }
+    async function savedInPlace(saved, pending) {
+        const id = typeof saved === 'string' ? saved : saved.id;
+        try {
+            const [memo, matching] = await Promise.all([
+                repository.get(id),
+                repository.list({ ...filter, id, metadataOnly: true })
+            ]);
+            if (dead) return;
+            items = items.flatMap(item => (item.id !== id ? [item] : memo && matching.items.length ? [memo] : []));
+            if (memo) review?.replaceMemo?.(memo);
+            else review?.refresh?.();
+            editingId = '';
+            shared.notesChanged();
+            refreshSupplementary(++refreshVersion);
+            refreshReferences(memo ? [memo, ...items.filter(item => item.id !== memo.id)] : items);
+            notify(
+                !memo
+                    ? 'savedOutsideCollection'
+                    : editingScope === 'stream' && !matching.items.length
+                      ? 'savedOutsideFilter'
+                      : pending
+                        ? 'savedPending'
+                        : 'saved'
+            );
+        } catch {
+            editingId = '';
+            notify('savedRefreshFailed');
+        }
+        await tick();
+        if (dead || !root) return;
+        root.querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true });
+        applyLayout();
+    }
     function choose(next) {
+        if (!releaseInlineEdit()) return;
         if (reviewMode) reviewMode = '';
         clearTimeout(searchTimer);
         filter = { ...filter, ...next };
@@ -319,6 +392,7 @@
         }
     }
     function openReview(next) {
+        if (!releaseInlineEdit()) return;
         insight = null;
         composer?.flushDraft();
         reviewMode = next;
@@ -331,6 +405,7 @@
         review?.showQuadrant(quadrant);
     }
     function closeReview() {
+        if (!releaseInlineEdit()) return;
         insight = null;
         reviewMode = '';
         refresh();
@@ -367,13 +442,20 @@
         if (cancelled) entryLong = true;
     }
     export async function compose(memo) {
+        if (inline && memo) {
+            await editInPlace(memo);
+            return;
+        }
+        if (!releaseInlineEdit()) return;
         if (reviewMode) closeReview();
         await composer?.compose(memo);
     }
     export function flushDraft() {
         composer?.flushDraft();
+        cardComposer?.flushDraft();
     }
     export function releaseComposer() {
+        if (cardComposer?.releaseComposer() === false) return false;
         return composer?.releaseComposer() ?? true;
     }
     export function keyboardChanged() {
@@ -391,6 +473,11 @@
     export function handleBack() {
         if (modal) {
             closeDialog();
+            return true;
+        }
+        if (inline && editingId) {
+            if (cardComposer) cardComposer.closeCompose();
+            else editingId = '';
             return true;
         }
         if (reviewMode) {
@@ -433,6 +520,7 @@
     }
     export function beforeDestroy() {
         composer?.flushDraft();
+        cardComposer?.flushDraft();
         root?.querySelectorAll('audio').forEach(audio => options.audioService.release(audio));
         dead = true;
         serial++;
@@ -496,11 +584,13 @@
         }
     }
     async function applyLayout() {
+        if (dead || !root) return;
         const next = root.clientWidth >= 640 ? 'desktop' : 'mobile';
         if (next === layout) {
             keyboardChanged();
             return;
         }
+        if (!releaseInlineEdit()) return;
         composer?.flushDraft();
         layout = next;
         sideOpen = false;
@@ -545,6 +635,23 @@
         };
     });
 </script>
+
+{#snippet editMemoContent(memo)}
+    <Composer
+        bind:this={cardComposer}
+        layout="desktop"
+        {stats}
+        initialMemo={memo}
+        onopen={() => {}}
+        onclose={() => {
+            editingId = '';
+            tick().then(applyLayout);
+        }}
+        onnotify={notify}
+        onsaved={savedInPlace}
+        onsettings={showSettings}
+    />
+{/snippet}
 
 {#snippet searchBox()}
     <div class="qm-search" hidden={!inline && !searchOpen}>
@@ -611,6 +718,9 @@
                 onback={() => openReview('views')}
                 onsettings={showSettings}
             />{/key}{:else if reviewMode}{#key reviewMode}<Review
+                editingId={editingScope === 'review' ? editingId : ''}
+                editorContent={editMemoContent}
+                beforeNavigate={releaseInlineEdit}
                 onretrytranscription={transcribeMemo}
                 ontranscriptionsettings={showSettings}
                 {root}
@@ -727,11 +837,17 @@
             }}
         >
             {#each items as memo (memo.id)}{#if filter.kind === 'image'}<GalleryCard
+                        editorContent={inline && editingScope === 'stream' && editingId === memo.id
+                            ? editMemoContent
+                            : undefined}
                         {memo}
                         {t}
                         onmenu={memoMenu}
                         onimage={image}
                     />{:else}<MemoCard
+                        editorContent={inline && editingScope === 'stream' && editingId === memo.id
+                            ? editMemoContent
+                            : undefined}
                         audioService={options.audioService}
                         onretrytranscription={transcribeMemo}
                         ontranscriptionsettings={showSettings}
@@ -883,7 +999,7 @@
                     />
                 {:else if modal.type === 'history'}<History
                         memo={modal.memo}
-                        {composer}
+                        composer={cardComposer || composer}
                         onclose={closeDialog}
                         onnotify={notify}
                         onrefresh={refresh}
