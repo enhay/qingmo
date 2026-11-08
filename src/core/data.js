@@ -465,37 +465,6 @@ class MemoRepository {
         );
     }
 
-    async updateTranscript(memoId, audioId, text) {
-        if (typeof text !== 'string' || !text.trim()) throw new Error('MEMO_EMPTY');
-        const memo = await this.get(memoId);
-        if (!memo || memo.external) throw new Error('MEMO_NOT_EDITABLE');
-        const template = this.doc.createElement('template');
-        template.innerHTML = memo.dom;
-        const audio = [...template.content.querySelectorAll('[data-type="NodeAudio"]')].find(
-            node => node.getAttribute('data-node-id') === audioId
-        );
-        const paragraph = audio?.nextElementSibling;
-        if (
-            audio?.getAttribute('custom-qingmo-transcript') !== 'next' ||
-            paragraph?.getAttribute('data-type') !== 'NodeParagraph'
-        )
-            throw new Error('MEMO_CHANGED');
-        const id = paragraph.getAttribute('data-node-id');
-        const attrs = await this.request('/api/attr/getBlockAttrs', { id });
-        const ial = Object.entries({ ...attrs, id })
-            .filter(([key]) => /^[\w-]+$/.test(key))
-            .map(
-                ([key, value]) =>
-                    `${key}="${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}"`
-            )
-            .join(' ');
-        if (this.history) await this.history.snapshot(memo);
-        const escaped = text
-            .trim()
-            .replace(/[\\`*_[\]{}<>#~|.!()+-]/g, '\\$&')
-            .replace(/\n/g, '  \n');
-        await this.request('/api/block/updateBlock', { id, dataType: 'markdown', data: escaped + '\n{: ' + ial + '}' });
-    }
     async referenceCandidates(keyword = '', exclude = '') {
         const [local, native] = await Promise.all([
             this.list({ keyword, order: 'newest' }),

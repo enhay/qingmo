@@ -24,7 +24,8 @@
         desktop = false,
         previewReference,
         showBacklinks,
-        onsavetranscript,
+        onretrytranscription,
+        ontranscriptionsettings,
         transcriptionConfigured = true,
         referenceCount = 0
     } = $props();
@@ -212,9 +213,8 @@
             pending={segment.pending}
             {transcriptionConfigured}
             transcript={segment.transcript}
-            ontranscript={memo.external || !onsavetranscript
-                ? undefined
-                : text => onsavetranscript(memo.id, segment.id, text)}
+            onretry={memo.external || !onretrytranscription ? undefined : () => onretrytranscription(memo, segment.id)}
+            onsettings={ontranscriptionsettings}
         />{/each}
     {#if memo.type === 'd' || !rendered.hasTags}<div class="qm-card-tags">
             {#each (memo.tags || []).filter(tag => tag !== COLLECT_TAG) as tag}<button

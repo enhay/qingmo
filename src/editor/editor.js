@@ -735,6 +735,7 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
             return Array.from(element.querySelectorAll('[data-qm-audio]')).map(node => ({
                 key: node.dataset.qmKey,
                 path: node.dataset.qmAudio,
+                id: decodeURIComponent(node.dataset.qmNative).match(/(?:^|\s)id="(\d{14}-[a-z0-9]{7})"/)?.[1],
                 pending: /custom-qingmo-transcribe="pending"/.test(decodeURIComponent(node.dataset.qmNative))
             }));
         },
@@ -743,14 +744,16 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
                 node => node.dataset.qmKey === key
             );
             if (!node) return false;
-            // The explicit marker associates only newly recognized text with this recording.
-            const paragraph = doc.createElement('p');
+            // Reuse only explicitly associated text; leave unassociated legacy paragraphs intact.
+            const previous = transcriptTargets.get(node);
+            const paragraph = previous && node.nextElementSibling === previous ? previous : doc.createElement('p');
             paragraph.textContent = text;
             node.after(paragraph);
             transcriptTargets.set(node, paragraph);
             node.dataset.qmNative = encodeURIComponent(
                 decodeURIComponent(node.dataset.qmNative)
                     .replace(/\s*custom-qingmo-transcribe="pending"/g, '')
+                    .replace(/\s*custom-qingmo-transcript="next"/g, '')
                     .replace(
                         /(<\/audio>)([\s\S]*)$/,
                         (_, end, attrs) =>

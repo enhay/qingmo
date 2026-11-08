@@ -7,7 +7,6 @@
         t,
         pending = false,
         transcript = '',
-        ontranscript,
         transcriptionConfigured = true,
         onretry,
         onsettings,
@@ -27,6 +26,8 @@
         hinted = false;
         hint = '';
         expanded = false;
+        copied = false;
+        error = '';
         const Context = window.OfflineAudioContext;
         if (url && Context)
             (async () => {
@@ -69,20 +70,29 @@
         }
     }
     let expanded = $state(false),
-        editing = $state(false),
-        draft = $state(''),
-        saving = $state(false),
+        retrying = $state(false),
+        copied = $state(false),
         error = $state('');
-    async function saveTranscript() {
-        saving = true;
+    async function retry() {
+        if (retrying) return;
         error = '';
+        copied = false;
+        retrying = true;
         try {
-            await ontranscript(draft);
-            editing = false;
-        } catch (e) {
-            error = e.code === 'MEMO_EDIT_DRAFT' ? t('finishDraftFirst') : t('transcriptSaveFailed');
+            await onretry();
+        } catch {
+            error = t('transcriptRetryFailed');
         } finally {
-            saving = false;
+            retrying = false;
+        }
+    }
+    async function copy() {
+        try {
+            await audio.ownerDocument.defaultView.navigator.clipboard.writeText(transcript);
+            copied = true;
+            error = '';
+        } catch {
+            error = t('copyFailed');
         }
     }
     let audio,
@@ -172,26 +182,28 @@
     >
         {#if transcriptionError}<p class="qm-audio-hint" role="status">{transcriptionError}</p>{/if}
         {#if hint}<p class="qm-audio-hint" role="status">{hint}</p>{/if}
-        {#if pending && transcriptionConfigured && onretry}<Button label={t('retryTranscription')} onclick={onretry} />
-        {:else if pending && !transcriptionConfigured && onsettings}<Button
-                label={t('transcriptOpenSettings')}
-                onclick={onsettings}
-            />{/if}
-        {#if editing}<textarea aria-label={t('transcript')} bind:value={draft} disabled={saving}></textarea>
-            <Button
-                label={t(saving ? 'saving' : 'saveTranscript')}
-                disabled={saving || !draft.trim()}
-                onclick={saveTranscript}
-            />
-            <Button label={t('cancel')} disabled={saving} onclick={() => (editing = false)} />
-        {:else if transcript}<p>{transcript}</p>
-            {#if ontranscript}<Button
-                    label={t('editTranscript')}
-                    onclick={() => {
-                        draft = transcript;
-                        editing = true;
-                    }}
-                />{/if}{/if}
+        {#if transcript}<p>{transcript}</p>{/if}
+        <div class="qm-transcript-actions">
+            {#if onretry && transcriptionConfigured}<Button
+                    class="qm-transcript-action"
+                    label={t(retrying ? 'transcribing' : 'transcriptRetry')}
+                    icon="refresh"
+                    disabled={retrying}
+                    onclick={retry}><span>{t(retrying ? 'transcribing' : 'transcriptRetry')}</span></Button
+                >
+            {:else if !transcriptionConfigured && onsettings}<Button
+                    class="qm-transcript-action"
+                    label={t('transcriptRetry')}
+                    icon="refresh"
+                    onclick={() => onsettings()}><span>{t('transcriptRetry')}</span></Button
+                >{/if}
+            {#if transcript}<Button
+                    class="qm-transcript-action"
+                    label={t(copied ? 'transcriptCopied' : 'transcriptCopy')}
+                    icon={copied ? 'check' : 'copy'}
+                    onclick={copy}><span>{t(copied ? 'transcriptCopied' : 'transcriptCopy')}</span></Button
+                >{/if}
+        </div>
         {#if error}<p role="alert">{error}</p>{/if}
     </section>{/if}
 
@@ -238,16 +250,24 @@
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
-    .qm-audio-transcript textarea {
-        width: 100%;
-        min-height: 120px;
-        box-sizing: border-box;
-        font: inherit;
-        color: var(--qm-text);
-        background: var(--qm-bg);
-        border: 1px solid var(--qm-border);
-        border-radius: 8px;
-        padding: 8px;
+    .qm-transcript-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 4px;
+    }
+    .qm-transcript-actions :global(.qm-transcript-action) {
+        display: inline-flex;
+        gap: 4px;
+        min-height: 44px;
+        padding: 0;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--qm-link);
+    }
+    .qm-transcript-actions :global(.qm-transcript-action svg) {
+        width: 14px;
+        height: 14px;
     }
     .qm-audio-player {
         display: flex;

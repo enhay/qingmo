@@ -16,6 +16,8 @@
         onback,
         onmode,
         onsettings,
+        onretrytranscription,
+        ontranscriptionsettings,
         choose,
         onmenu,
         onedit,
@@ -240,7 +242,8 @@
             </p>{/if}
         <div class="qm-review-stack">
             <MemoCard
-                onsavetranscript={options.saveTranscript}
+                {onretrytranscription}
+                {ontranscriptionsettings}
                 transcriptionConfigured={!!(shared.settings.tencentSecretId && shared.settings.tencentSecretKey)}
                 {memo}
                 {desktop}

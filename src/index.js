@@ -190,12 +190,6 @@ export default class QingMoPlugin extends Plugin {
             insights: this.insights,
             todos: this.todos,
             onNotesChanged: () => this.refreshViews(),
-            saveTranscript: async (memoId, audioId, text) => {
-                if (this.shared.drafts[memoId])
-                    throw Object.assign(new Error('MEMO_EDIT_DRAFT'), { code: 'MEMO_EDIT_DRAFT' });
-                await this.repository.updateTranscript(memoId, audioId, text);
-                this.refreshViews();
-            },
             nativeMobile: this.mobile,
             previewReference: (id, event) => {
                 const config = window.siyuan.config.editor;
@@ -235,7 +229,7 @@ export default class QingMoPlugin extends Plugin {
             blockExists: async id =>
                 /^\d{14}-[a-z0-9]{7}$/.test(id) &&
                 (await this.repository.sql("SELECT id FROM blocks WHERE id='" + id + "' LIMIT 1")).length > 0,
-            transcribeMemo: id => this.transcribeMemo(id),
+            transcribeMemo: (id, audioId) => this.transcribeMemo(id, audioId),
             flushDrafts: () => {
                 for (const active of this.views) active.flushDraft?.();
             },
@@ -267,7 +261,8 @@ export default class QingMoPlugin extends Plugin {
         view.setTheme(this.theme());
         return view;
     }
-    async transcribeMemo(id) {
+    async transcribeMemo(id, audioId) {
+        if (this.shared.drafts[id]) throw Object.assign(new Error('MEMO_EDIT_DRAFT'), { code: 'MEMO_EDIT_DRAFT' });
         if (this.transcribing?.has(id))
             throw Object.assign(new Error('TRANSCRIPTION_BUSY'), { code: 'TRANSCRIPTION_BUSY' });
         this.transcribing ||= new Set();
@@ -289,7 +284,8 @@ export default class QingMoPlugin extends Plugin {
                 throw Object.assign(new Error('NATIVE_EDIT_REQUIRED'), { code: 'NATIVE_EDIT_REQUIRED' });
             editor.load(memo.markdown, renderBlockDOM(memo.dom));
             let baseline = memo.markdown;
-            const segments = editor.audioSegments().filter(item => item.pending);
+            const segments = editor.audioSegments().filter(item => (audioId ? item.id === audioId : item.pending));
+            if (audioId && !segments.length) throw Object.assign(new Error('MEMO_CHANGED'), { code: 'MEMO_CHANGED' });
             for (const segment of segments) {
                 const response = await fetch('/' + segment.path.replace(/^\//, ''));
                 if (!response.ok) throw new Error('network');

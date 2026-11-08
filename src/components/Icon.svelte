@@ -4,6 +4,7 @@
         'circle-dot': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 12h.01',
         flag: 'M5 21V3M5 3h14l-3 5 3 5H5',
         info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v6M12 7h.01',
+        refresh: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
         play: 'M7 4l14 8-14 8z',
         pause: 'M8 4v16M16 4v16',
         history: 'M3 11a9 9 0 1 1 3 8M3 4v7h7M12 7v5l3 2',

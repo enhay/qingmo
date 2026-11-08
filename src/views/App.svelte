@@ -72,7 +72,6 @@
         deleting = $state(false);
     let aiScope = $state({ tag: '', start: '', end: '' }),
         insight = $state(null),
-        transcribingMemo = $state(false),
         entryHold,
         entryLong = false,
         entryGesture;
@@ -272,9 +271,9 @@
             notify('pinFailed');
         }
     }
-    async function transcribeMemo(memo) {
+    async function transcribeMemo(memo, audioId) {
         options.flushDrafts?.();
-        if (composer?.hasDraft(memo.id)) {
+        if (shared.drafts[memo.id] || composer?.hasDraft(memo.id)) {
             notify('finishDraftFirst');
             return;
         }
@@ -282,16 +281,19 @@
             showSettings();
             return;
         }
-        if (!win.confirm(t('manualTranscriptionCost'))) return;
-        transcribingMemo = true;
+        if (!win.confirm(t('retryTranscriptionCost'))) return;
         try {
-            await options.transcribeMemo(memo.id);
-            closeDialog();
-            await refresh();
+            await options.transcribeMemo(memo.id, audioId);
         } catch (e) {
-            notify(e.code === 'MEMO_CHANGED' ? 'transcriptionMemoChanged' : 'audioError_' + audioErrorCode(e));
-        } finally {
-            transcribingMemo = false;
+            notify(
+                e.code === 'MEMO_EDIT_DRAFT'
+                    ? 'finishDraftFirst'
+                    : e.code === 'TRANSCRIPTION_BUSY'
+                      ? 'transcribing'
+                      : e.code === 'MEMO_CHANGED'
+                        ? 'transcriptionMemoChanged'
+                        : 'audioError_' + audioErrorCode(e)
+            );
         }
     }
     function openReview(next) {
@@ -578,6 +580,8 @@
                 onback={() => openReview('views')}
                 onsettings={showSettings}
             />{/key}{:else if reviewMode}{#key reviewMode}<Review
+                onretrytranscription={transcribeMemo}
+                ontranscriptionsettings={showSettings}
                 {root}
                 {aiScope}
                 onscope={next => (aiScope = next)}
@@ -697,7 +701,8 @@
                         onmenu={memoMenu}
                         onimage={image}
                     />{:else}<MemoCard
-                        onsavetranscript={options.saveTranscript}
+                        onretrytranscription={transcribeMemo}
+                        ontranscriptionsettings={showSettings}
                         transcriptionConfigured={!!(
                             shared.settings.tencentSecretId && shared.settings.tencentSecretKey
                         )}
@@ -973,13 +978,7 @@
                                 closeDialog();
                                 openInsight('default', id);
                             }}><span>{t('aiInsight')}</span></Button
-                        >{/if}{#if secondary}{#if memo.pendingAudio || memo.audio?.some?.(segment => segment.pending)}<Button
-                                label={t('transcribeRecording')}
-                                icon="audio"
-                                class="qm-dialog-action"
-                                disabled={transcribingMemo}
-                                onclick={() => transcribeMemo(memo)}><span>{t('transcribeRecording')}</span></Button
-                            >{/if}
+                        >{/if}{#if secondary}
                         <div class="qm-action-separator"></div>
                         <Button
                             label={t('history')}

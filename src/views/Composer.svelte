@@ -753,7 +753,9 @@
                     pending={segment.pending && !transcribing[segment.key]}
                     transcriptionConfigured={!!(shared.settings.tencentSecretId && shared.settings.tencentSecretKey)}
                     transcriptionError={audioErrors[segment.key] ? t(audioErrors[segment.key]) : ''}
-                    onretry={() => transcribe(segment)}
+                    onretry={() => {
+                        if (win.confirm(t('retryTranscriptionCost'))) return transcribe(segment);
+                    }}
                     onsettings={() => onsettings()}
                 />
                 {#if transcribing[segment.key]}<span role="status">{t('transcribing')}</span>{/if}<Button
