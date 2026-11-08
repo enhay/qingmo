@@ -23,7 +23,7 @@
         stale = true,
         opened = false,
         dead = false;
-    let value = $state(''),
+    let hasContent = $state(false),
         active = $state({}),
         tagOptions = $state([]),
         candidate = $state(-1),
@@ -123,6 +123,9 @@
             }
         }
     }
+    function syncContent() {
+        hasContent = !editor.isEmpty();
+    }
     function syncAudio() {
         audioRows = editor?.audioSegments() || [];
     }
@@ -195,7 +198,7 @@
             saved ? undefined : memo && renderBlockDOM ? editorHTML(memo, original.images) : undefined,
             { copyToBody: !(saved?.images || original.images || []).length }
         );
-        value = editor.value();
+        syncContent();
         images = (saved?.images || original.images || []).filter(p => safeURL(p, true));
         stale = false;
         tagOptions = [];
@@ -271,7 +274,7 @@
         editor.load('');
         images = [];
         editor.insertReference(memo.id, parseMemoMarkdown(memo.markdown).text.slice(0, 60));
-        value = editor.value();
+        syncContent();
         syncAudio();
         flushDraft();
     }
@@ -348,7 +351,7 @@
             const segment = editor.insertAudio(paths[0], { pending: true });
             if (currentCaret) editor.restoreCaret(currentCaret);
             syncAudio();
-            value = editor.value();
+            syncContent();
             flushDraft();
             if (segment && shared.settings.tencentSecretId && shared.settings.tencentSecretKey)
                 transcribe(segment, blob);
@@ -400,7 +403,7 @@
             });
             if (!dead && !controller.signal.aborted && id === draftId) {
                 editor.applyTranscription(segment.key, text, { copyToBody: !images.length });
-                value = editor.value();
+                syncContent();
                 syncAudio();
                 flushDraft();
             }
@@ -434,7 +437,7 @@
         return repository.hasCollectionTag(text, type);
     }
     async function submit() {
-        if (busy || uploading || recording || pendingUpload || (!value.trim() && !images.length)) return;
+        if (busy || uploading || recording || pendingUpload || (!hasContent && !images.length)) return;
         if (draftId === 'new' && !shared.settings.notebook) {
             onsettings(true);
             return;
@@ -479,7 +482,7 @@
         }
         busy = false;
         editor.load('');
-        value = '';
+        hasContent = false;
         images = [];
         draftId = 'new';
         editingMemo = null;
@@ -724,8 +727,8 @@
         disabled={busy || recording || recordStarting}
         onready={ready}
         onfiles={uploadFiles}
-        onchange={api => {
-            value = api.value();
+        onchange={() => {
+            syncContent();
             queueDraft();
             resizeInput();
             tagCandidates();
@@ -772,7 +775,7 @@
                         requests.delete(segment.key);
                         shared.setTranscription?.(draftId + ':' + segment.key, null);
                         editor.removeAudio(segment.key);
-                        value = editor.value();
+                        syncContent();
                         syncAudio();
                         queueDraft();
                     }}
@@ -944,7 +947,7 @@
                 icon={draftId === 'new' ? 'send' : 'check'}
                 class="qm-send"
                 aria-busy={busy}
-                disabled={busy || uploading || recording || pendingUpload || (!value.trim() && !images.length)}
+                disabled={busy || uploading || recording || pendingUpload || (!hasContent && !images.length)}
                 onclick={submit}
             />{/if}
     </div>

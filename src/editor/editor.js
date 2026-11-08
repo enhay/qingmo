@@ -118,7 +118,24 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
         paragraph.hidden = true;
         paragraph.contentEditable = 'false';
     }
+    function hideCollectionMarkers(hideEmptyParagraphs = false) {
+        for (const node of element.querySelectorAll('[data-type~="tag"]')) {
+            if (node.closest('pre,code')) continue;
+            if (node.textContent.replace(/[\u200b\u2060#]/g, '') !== COLLECT_TAG) continue;
+            node.dataset.qmCollection = '';
+            node.hidden = true;
+            node.contentEditable = 'false';
+            if (!hideEmptyParagraphs) continue;
+            const paragraph = node.closest('p');
+            if (!paragraph) continue;
+            const copy = paragraph.cloneNode(true);
+            copy.querySelectorAll('[data-qm-collection]').forEach(tag => tag.remove());
+            if (!copy.textContent.replace(/[\u200b\u2060]/g, '').trim() && !copy.querySelector('img,[data-qm-native]'))
+                paragraph.hidden = true;
+        }
+    }
     function changed() {
+        hideCollectionMarkers();
         for (const node of element.querySelectorAll('[data-qm-audio]')) {
             const target = transcriptTargets.get(node);
             if (target && node.nextElementSibling !== target) {
@@ -358,6 +375,7 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
         for (const node of element.querySelectorAll('[data-qm-audio]'))
             initialized = initializeAudioBody(node, copyToBody) || initialized;
         decorate();
+        hideCollectionMarkers(true);
         if (html !== undefined || initialized || element.querySelector('u span[style],u mark')) {
             dirty = true;
             original = value();
@@ -494,6 +512,17 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
                 return (marker + text + (nested ? '\n' + nested : '')).replace(/\n/g, '\n' + ' '.repeat(marker.length));
             })
             .join('\n');
+    }
+    function isEmpty() {
+        if (element.querySelector('img,[data-qm-native]')) return false;
+        const walker = doc.createTreeWalker(element, 4);
+        while (walker.nextNode())
+            if (
+                !walker.currentNode.parentElement.closest('[data-qm-collection]') &&
+                walker.currentNode.nodeValue.replace(/[\u200b\u2060]/g, '').trim()
+            )
+                return false;
+        return true;
     }
     function value() {
         return dirty
@@ -710,6 +739,7 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
     return {
         load,
         value,
+        isEmpty,
         command,
         captureCaret() {
             return (selection()?.getRangeAt(0) || range)?.cloneRange() || null;
