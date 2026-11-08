@@ -1,5 +1,6 @@
 import { Plugin, Dialog, Constants, openTab, openMobileFileById, getFrontend, openSetting } from 'siyuan';
 import './styles/global.css';
+import { createAudioService } from './core/audio.js';
 import { createSharedState } from './state/shared.svelte.js';
 
 const TAB_TYPE = 'qingmo-tab';
@@ -16,6 +17,7 @@ import { safeHTML, renderBlockDOM } from './core/render.js';
 export default class QingMoPlugin extends Plugin {
     async onload() {
         this.views = new Set();
+        this.audio = createAudioService(window);
         this.disposed = false;
 
         this.t = (key, values = {}) =>
@@ -186,6 +188,7 @@ export default class QingMoPlugin extends Plugin {
         if (this.disposed) return null;
         const view = createView({
             container,
+            audioService: this.audio,
             request: this.request,
             insights: this.insights,
             todos: this.todos,
@@ -380,6 +383,7 @@ export default class QingMoPlugin extends Plugin {
     onunload() {
         this.disposed = true;
         this.insights?.cancel();
+        this.audio?.dispose();
         this.close();
         for (const view of Array.from(this.views || [])) this.unmount(view);
         this.themeObserver?.disconnect();

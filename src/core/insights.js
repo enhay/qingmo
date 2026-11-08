@@ -1,6 +1,6 @@
 import { streamText, convertToModelMessages, toUIMessageStream } from 'ai';
 import { describeEditingModel, createEditingConnection } from './ai.js';
-import { normalizeScope, createDocument } from './data.js';
+import { normalizeScope, createDocument, memoContentText } from './data.js';
 
 const fail = code => Object.assign(new Error(code), { code });
 const aiErrorCode = error => {
@@ -36,16 +36,7 @@ export const INSIGHT_VIEWS = Object.entries(titles).map(([id, title]) => ({
 }));
 
 export function memoText(memo, doc = globalThis.document) {
-    const fragment = doc.createElement('template');
-    fragment.innerHTML = memo.dom;
-    fragment.content
-        .querySelectorAll(
-            'script,style,img,audio,video,.protyle-attr,.protyle-icons,[data-type="NodeAudio"],[data-type="NodeVideo"],[data-type="NodeBlockQueryEmbed"]'
-        )
-        .forEach(node => node.remove());
-    for (const node of fragment.content.querySelectorAll('br,[data-type="NodeParagraph"],p,li'))
-        node.append(doc.createTextNode('\n'));
-    return fragment.content.textContent.replace(/[\u200b\u2060]/g, '').trim();
+    return memoContentText(memo.dom, doc);
 }
 
 export function cleanInsight(markdown, ids) {

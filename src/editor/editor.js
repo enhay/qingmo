@@ -98,7 +98,7 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
         const preview = element.cloneNode(true);
         preview.querySelectorAll('[data-qm-audio],[data-qm-transcript]').forEach(item => item.remove());
         for (const tag of preview.querySelectorAll('[data-type~="tag"]'))
-            if (tag.textContent.replace(/^#|#$/g, '') === COLLECT_TAG) tag.remove();
+            if (tag.textContent.replace(/[\u200b\u2060]/g, '').replace(/^#|#$/g, '') === COLLECT_TAG) tag.remove();
         if (
             copyToBody &&
             element.querySelectorAll('[data-qm-audio]').length === 1 &&

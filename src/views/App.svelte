@@ -111,48 +111,65 @@
         status = t(key);
         notice = /Failed|Unavailable|audioError_|finishDraftFirst/.test(key) ? t(key) : '';
     }
-    let referenceCounts = $state({});
+    let referenceCounts = $state({}),
+        pageRequest = 0;
     async function load(reset) {
         if (dead || (!reset && loading)) return;
         const token = reset ? ++serial : serial;
+        const request = ++pageRequest;
         loading = true;
         notify('loading');
         try {
             const result = await repository.list({ ...filter, order: listOrder, offset: reset ? 0 : items.length });
             if (dead || token !== serial) return;
-            const [counts, summaries] = await Promise.all([
-                repository.referenceCounts(result.items),
-                repository.referenceSummaries(result.items)
-            ]);
-            for (const memo of result.items) memo.references = summaries[memo.id] || [];
-            if (dead || token !== serial) return;
-            referenceCounts = reset ? counts : { ...referenceCounts, ...counts };
             items = reset ? result.items : items.concat(result.items);
             hasMore = result.hasMore;
             status = '';
+            loading = false;
+            if (reset) referenceCounts = {};
+            try {
+                const [counts, summaries] = await Promise.all([
+                    repository.referenceCounts(result.items),
+                    repository.referenceSummaries(result.items)
+                ]);
+                if (dead || token !== serial) return;
+                referenceCounts = { ...referenceCounts, ...counts };
+                items = items.map(memo =>
+                    Object.hasOwn(summaries, memo.id) ? { ...memo, references: summaries[memo.id] } : memo
+                );
+            } catch {
+                if (!dead && token === serial) notify('referencesFailed');
+            }
         } catch {
             if (token === serial && !dead) notify('loadFailed');
         } finally {
-            if (token === serial) loading = false;
+            if (token === serial && request === pageRequest) loading = false;
         }
     }
+    let refreshVersion = 0;
     export async function refresh() {
         shared.notesChanged();
         review?.refresh?.();
-        try {
-            shared.setTasks(await options.todos.list());
-        } catch {
-            notify('noteDetailsFailed');
-        }
-        const listPromise = load(true),
-            token = serial;
-        try {
-            const next = await repository.stats();
-            if (!dead && token === serial) stats = next;
-        } catch {
-            if (!dead && token === serial) notify('statsFailed');
-        }
-        await listPromise;
+        const version = ++refreshVersion;
+        await Promise.all([
+            load(true),
+            (async () => {
+                try {
+                    const tasks = await options.todos.list();
+                    if (!dead && version === refreshVersion) shared.setTasks(tasks);
+                } catch {
+                    if (!dead && version === refreshVersion) notify('noteDetailsFailed');
+                }
+            })(),
+            (async () => {
+                try {
+                    const next = await repository.stats();
+                    if (!dead && version === refreshVersion) stats = next;
+                } catch {
+                    if (!dead && version === refreshVersion) notify('statsFailed');
+                }
+            })()
+        ]);
     }
     function choose(next) {
         if (reviewMode) reviewMode = '';
@@ -180,11 +197,16 @@
         if (value) sidebar.querySelector('button')?.focus();
         else menuButton?.focus();
     }
+    function stopDialogAudio() {
+        root?.querySelectorAll('.qm-dialog audio').forEach(audio => options.audioService.release(audio));
+    }
     function setModal(next) {
+        stopDialogAudio();
         if (!modal) dialogRestoreFocus = next.anchor || doc.activeElement;
         modal = next;
     }
     function closeDialog() {
+        stopDialogAudio();
         const previous = dialogRestoreFocus;
         modal = null;
         dialogRestoreFocus = null;
@@ -285,15 +307,15 @@
             if (await shared.acknowledgeTranscriptionRetry()) notifyCost();
             await options.transcribeMemo(memo.id, audioId);
         } catch (e) {
-            notify(
-                e.code === 'MEMO_EDIT_DRAFT'
-                    ? 'finishDraftFirst'
-                    : e.code === 'TRANSCRIPTION_BUSY'
-                      ? 'transcribing'
-                      : e.code === 'MEMO_CHANGED'
-                        ? 'transcriptionMemoChanged'
-                        : 'audioError_' + audioErrorCode(e)
-            );
+            const key =
+                {
+                    MEMO_EDIT_DRAFT: 'finishDraftFirst',
+                    TRANSCRIPTION_BUSY: 'transcribing',
+                    MEMO_CHANGED: 'transcriptionMemoChanged',
+                    NATIVE_EDIT_REQUIRED: 'nativeEditRequired'
+                }[e.code] || 'audioError_' + audioErrorCode(e);
+            notify(key);
+            throw Object.assign(e, { uiMessage: t(key) });
         }
     }
     function openReview(next) {
@@ -411,6 +433,7 @@
     }
     export function beforeDestroy() {
         composer?.flushDraft();
+        root?.querySelectorAll('audio').forEach(audio => options.audioService.release(audio));
         dead = true;
         serial++;
         clearTimeout(searchTimer);
@@ -547,6 +570,14 @@
     onpointercancel={event => finishEntryHold(event, true)}
     onlostpointercapture={event => finishEntryHold(event, true)}
     class={'qm-root qm-' + mode}
+    onplaycapture={event => {
+        const audio = event.target;
+        if (audio.tagName === 'AUDIO' && !audio.paused)
+            options.audioService.activate(audio, () => {
+                audio.pause();
+                audio.currentTime = 0;
+            });
+    }}
     class:qm-compose-active={composeOpen}
     class:qm-sidebar-open={sideOpen}
     class:qm-review-active={!!reviewMode}
@@ -701,6 +732,7 @@
                         onmenu={memoMenu}
                         onimage={image}
                     />{:else}<MemoCard
+                        audioService={options.audioService}
                         onretrytranscription={transcribeMemo}
                         ontranscriptionsettings={showSettings}
                         transcriptionConfigured={!!(
@@ -782,7 +814,13 @@
                 try {
                     if (
                         id &&
-                        !(await repository.list({ ...filter, id: typeof id === 'string' ? id : id.id })).items.length
+                        !(
+                            await repository.list({
+                                ...filter,
+                                id: typeof id === 'string' ? id : id.id,
+                                metadataOnly: true
+                            })
+                        ).items.length
                     ) {
                         const memo = await repository.get(typeof id === 'string' ? id : id.id);
                         notify(memo ? 'savedOutsideFilter' : 'savedOutsideCollection');
@@ -851,7 +889,10 @@
                         onrefresh={refresh}
                         onsettings={showSettings}
                         onstate={state => (historyState = state)}
-                        onselected={value => (historySelected = value)}
+                        onselected={value => {
+                            stopDialogAudio();
+                            historySelected = value;
+                        }}
                     />
                 {:else if modal.type === 'image'}<div class="qm-image-position">
                         {modal.index + 1} / {modal.images.length}

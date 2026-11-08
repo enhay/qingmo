@@ -1,13 +1,10 @@
+import { memoContentDOM } from './data.js';
 export function countText(text) {
     return Array.from(String(text || '').replace(/\s/gu, '')).length;
 }
 export function historyPlainText(dom, doc) {
-    const template = doc.createElement('template');
-    template.innerHTML = dom;
-    template.content
-        .querySelectorAll('[data-type="img"],img,audio,video,.protyle-attr,.protyle-action,script,style')
-        .forEach(node => node.remove());
-    return [...template.content.querySelectorAll('[data-node-id]')]
+    const content = memoContentDOM(dom, doc);
+    return [...content.querySelectorAll('[data-node-id]')]
         .filter(node => !node.querySelector('[data-node-id]'))
         .map(node => node.textContent.replace(/[\u200b\u2060]/g, ''))
         .join('');

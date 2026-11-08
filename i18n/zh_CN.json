@@ -219,7 +219,7 @@
   "audioError_cancelled": "已取消转写",
   "audioError_network": "网络失败，稍后再试",
   "replaceDraftReference": "新建草稿还没有发送。用引用续写替换这份草稿？",
-  "recordingLimit": "已录满 60 秒，可以再录一段",
+  "recordingLimit": "已录满 60 秒",
   "audioUploadFailed": "录音没有上传成功，请重试",
   "audioRecording": "录音",
   "transcribing": "转写中…",
@@ -250,7 +250,7 @@
   "showAll": "返回全部记录",
   "retryUpload": "重试上传",
   "discardRecording": "放弃这段录音",
-  "savedPending": "已保存。还有录音没转写完，可以在卡片菜单里转写",
+  "savedPending": "已保存。展开录音条后可重试识别",
   "transcriptionMemoChanged": "这条笔记已被修改，识别结果未覆盖新内容。请重新打开后转写。",
   "savedRefreshFailed": "已保存，但暂时无法刷新列表。请稍后刷新。",
   "pinnedLabel": "置顶",
@@ -366,5 +366,6 @@
   "transcriptCopy": "复制",
   "transcriptCopied": "已复制",
   "transcriptRetryFailed": "识别失败，请重试。",
-  "retryTranscriptionCost": "重试会产生腾讯云费用并替换识别文字，原文保留在历史版本中。"
+  "retryTranscriptionCost": "重试会产生腾讯云费用并替换识别文字，原文保留在历史版本中。",
+  "referencesFailed": "引用信息读取失败，请刷新重试"
 }

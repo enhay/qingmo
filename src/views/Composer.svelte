@@ -276,7 +276,7 @@
         flushDraft();
     }
     export async function beginRecording() {
-        if (recording || recordStarting || busy || uploading) return;
+        if (recording || recordStarting || busy || uploading || pendingUpload) return;
         if (inline) {
             if (beforeCompose && !beforeCompose()) return;
             if (stale) loadDraft(editingMemo);
@@ -489,9 +489,9 @@
             onclose();
         }
         syncAudio();
-        await onsaved(savedId, hasPending);
         resizeInput();
         if (inline) element.focus();
+        await onsaved(savedId, hasPending);
     }
     async function upload(e) {
         const files = [...e.currentTarget.files];
@@ -751,6 +751,7 @@
         {#each audioRows as segment (segment.key)}<div class="qm-audio-draft">
                 <AudioPlayer
                     path={segment.path}
+                    audioService={options.audioService}
                     transcript={segment.transcript}
                     {t}
                     pending={segment.pending && !transcribing[segment.key]}
@@ -927,7 +928,7 @@
                     />{/each}{/if}
             <Button
                 label={t('recordAudio')}
-                hidden={audioRows.length > 0}
+                hidden={audioRows.length > 0 || !!pendingUpload}
                 icon="mic"
                 class="qm-record-button"
                 disabled={busy || uploading || recordStarting}

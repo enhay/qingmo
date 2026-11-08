@@ -242,6 +242,7 @@
             </p>{/if}
         <div class="qm-review-stack">
             <MemoCard
+                audioService={options.audioService}
                 {onretrytranscription}
                 {ontranscriptionsettings}
                 transcriptionConfigured={!!(shared.settings.tencentSecretId && shared.settings.tencentSecretKey)}

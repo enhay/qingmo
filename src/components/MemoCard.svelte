@@ -9,6 +9,7 @@
     import AudioPlayer from './AudioPlayer.svelte';
     let {
         memo,
+        audioService,
         t,
         renderMarkdown,
         renderBlockDOM,
@@ -220,11 +221,12 @@
         />{/if}
     {#each rendered.audio as segment}<AudioPlayer
             path={segment.path}
+            {audioService}
             {t}
             pending={segment.pending}
             {transcriptionConfigured}
             transcript={segment.transcript}
-            onretry={memo.external || !onretrytranscription
+            onretry={!onretrytranscription
                 ? undefined
                 : notifyCost => onretrytranscription(memo, segment.id, notifyCost)}
             onsettings={ontranscriptionsettings}

@@ -4,6 +4,7 @@
     import { safeURL } from '../views/context.js';
     let {
         path,
+        audioService,
         t,
         pending = false,
         transcript = '',
@@ -15,10 +16,19 @@
     let peaks = $state([]),
         hinted = $state(false),
         hint = $state('');
+    const placeholder = Array.from(
+        { length: 48 },
+        (_, index) => [0.25, 0.4, 0.7, 0.55, 0.9, 0.45, 0.3, 0.6][index % 8]
+    );
+    let player,
+        visible = $state(false);
     $effect(() => {
         const url = safeURL(path, true);
-        const controller = new AbortController();
-        let active = true;
+        const node = player;
+        if (!node || !audioService) return;
+        let active = true,
+            requested = false;
+        visible = false;
         peaks = [];
         decodedDuration = null;
         nativeDuration = null;
@@ -28,39 +38,40 @@
         expanded = false;
         copied = false;
         error = '';
-        const Context = window.OfflineAudioContext;
-        if (url && Context)
-            (async () => {
-                try {
-                    const response = await fetch(url, { signal: controller.signal });
-                    if (!response.ok) return;
-                    const buffer = await new Context(1, 1, 44100).decodeAudioData(await response.arrayBuffer());
-                    const values = Array.from({ length: 48 }, (_, i) => {
-                        let peak = 0;
-                        const start = Math.floor((i * buffer.length) / 48),
-                            end = Math.floor(((i + 1) * buffer.length) / 48);
-                        for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
-                            const samples = buffer.getChannelData(channel);
-                            for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(samples[j]));
-                        }
-                        return peak;
-                    });
-                    const maximum = Math.max(...values);
-                    if (active) {
-                        peaks = values.map(value => (maximum ? value / maximum : 0));
-                        decodedDuration =
-                            Number.isFinite(buffer.duration) && buffer.duration > 0 ? buffer.duration : null;
-                    }
-                } catch {
-                    // Some playable recording formats cannot be decoded by Web Audio.
-                    // Playback remains available through the native audio element.
+        async function loadWaveform() {
+            if (requested) return;
+            requested = true;
+            try {
+                const result = await audioService.waveform(url);
+                if (active) {
+                    peaks = result.peaks;
+                    decodedDuration = result.duration;
                 }
-            })();
+            } catch {
+                /* Native playback remains available when Web Audio cannot decode the recording. */
+            }
+        }
+        const observer = new node.ownerDocument.defaultView.IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                visible = true;
+                observer.disconnect();
+                loadWaveform();
+            }
+        });
+        observer.observe(node);
         return () => {
             active = false;
-            controller.abort();
+            observer?.disconnect();
+            audioService.release(audio);
         };
     });
+    function resetPlayback() {
+        if (!audio) return;
+        audio.pause();
+        audio.currentTime = 0;
+        elapsed = 0;
+        playing = false;
+    }
     function expand() {
         expanded = !expanded;
         hint = '';
@@ -81,8 +92,8 @@
         retrying = true;
         try {
             await onretry(() => (hint = t('retryTranscriptionCost')));
-        } catch {
-            error = t('transcriptRetryFailed');
+        } catch (e) {
+            error = e.uiMessage || t('transcriptRetryFailed');
         } finally {
             retrying = false;
         }
@@ -116,40 +127,44 @@
         else
             try {
                 failed = false;
+                audioService.activate(audio, resetPlayback);
                 await audio.play();
             } catch {
-                failed = true;
+                if (audioService.isActive(audio)) failed = true;
             }
     }
 </script>
 
-<div class="qm-audio-player" data-state={failed ? 'error' : playing ? 'playing' : 'paused'}>
+<div bind:this={player} class="qm-audio-player" data-state={failed ? 'error' : playing ? 'playing' : 'paused'}>
     <audio
         bind:this={audio}
         src={safeURL(path, true)}
-        preload="metadata"
+        preload={visible ? 'metadata' : 'none'}
         ondurationchange={() =>
             (nativeDuration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null)}
         ontimeupdate={() => (elapsed = audio.currentTime)}
-        onplay={() => (playing = true)}
+        onplay={() => {
+            if (audio.paused) return;
+            audioService.activate(audio, resetPlayback);
+            playing = true;
+        }}
         onpause={() => (playing = false)}
         onended={() => (playing = false)}
         onerror={() => (failed = true)}
     ></audio>
     <Button label={t(playing ? 'pauseAudio' : 'playAudio')} icon={playing ? 'pause' : 'play'} onclick={toggle} />
-    <div class="qm-audio-waveform" data-progress={progress}>
+    <div class="qm-audio-waveform" data-phase={peaks.length ? 'ready' : 'placeholder'} data-progress={progress}>
         <svg viewBox="0 0 192 28" preserveAspectRatio="none" aria-hidden="true">
-            {#if peaks.length}{#each peaks as peak, index}<rect
-                        x={index * 4}
-                        y={14 - Math.max(2, peak * 24) / 2}
-                        width="2"
-                        height={Math.max(2, peak * 24)}
-                        rx="1"
-                        fill={duration && (index + 0.5) / peaks.length <= progress
-                            ? 'var(--qm-brand-bright)'
-                            : 'var(--qm-border-strong)'}
-                    />{/each}
-            {:else}<path d="M0 14H192" stroke="var(--qm-border-strong)" stroke-width="2" />{/if}
+            {#each peaks.length ? peaks : placeholder as peak, index}<rect
+                    x={index * 4}
+                    y={14 - Math.max(2, peak * 24) / 2}
+                    width="2"
+                    height={Math.max(2, peak * 24)}
+                    rx="1"
+                    fill={duration && (index + 0.5) / (peaks.length || placeholder.length) <= progress
+                        ? 'var(--qm-brand-bright)'
+                        : 'var(--qm-border-strong)'}
+                />{/each}
         </svg>
         <span class="qm-audio-cursor" style:left={`${progress * 100}%`} aria-hidden="true"></span>
         <input

@@ -14,6 +14,44 @@ const DEFAULT_SETTINGS = {
 const COLLECT_TAG = '轻墨';
 const COLLECT_CONTAINERS = { i: 'NodeListItem', b: 'NodeBlockquote', s: 'NodeSuperBlock' };
 const COLLECT_BLOCK_TYPES = { p: 'NodeParagraph', h: 'NodeHeading', d: 'NodeDocument', ...COLLECT_CONTAINERS };
+// The body and the recording transcript are separate native paragraphs. Consumers
+// select one source without editing the stored note or comparing strings for deduplication.
+export function memoContentDOM(dom, doc) {
+    const template = doc.createElement('template');
+    template.innerHTML = dom || '';
+    template.content
+        .querySelectorAll('script,style,.protyle-attr,.protyle-icons,.protyle-action')
+        .forEach(node => node.remove());
+    const transcripts = [...template.content.querySelectorAll('[custom-qingmo-transcript="next"]')]
+        .map(node => node.nextElementSibling)
+        .filter(node => node?.getAttribute('data-type') === 'NodeParagraph');
+    const body = template.content.cloneNode(true);
+    for (const audio of body.querySelectorAll('[custom-qingmo-transcript="next"]'))
+        if (audio.nextElementSibling?.getAttribute('data-type') === 'NodeParagraph') audio.nextElementSibling.remove();
+    body.querySelectorAll(
+        'audio,video,[data-type="NodeAudio"],[data-type="NodeVideo"],[data-type="NodeBlockQueryEmbed"]'
+    ).forEach(node => node.remove());
+    for (const tag of body.querySelectorAll('[data-type~="tag"]'))
+        if (tag.textContent.replace(/[\u200b\u2060]/g, '').replace(/^#|#$/g, '') === COLLECT_TAG) tag.remove();
+    if (body.textContent.replace(/[\u200b\u2060]/g, '').trim()) for (const node of transcripts) node.remove();
+    template.content
+        .querySelectorAll(
+            'img,audio,video,[data-type="NodeAudio"],[data-type="NodeVideo"],[data-type="NodeBlockQueryEmbed"]'
+        )
+        .forEach(node => node.remove());
+    return template.content;
+}
+
+export function memoContentText(dom, doc, searchable = false) {
+    const content = memoContentDOM(dom, doc);
+    if (searchable)
+        for (const tag of content.querySelectorAll('[data-type~="tag"]'))
+            tag.textContent = '#' + tag.textContent.replace(/^#|#$/g, '') + '#';
+    for (const node of content.querySelectorAll('br,[data-type="NodeParagraph"],p,li'))
+        node.append(doc.createTextNode('\n'));
+    return content.textContent.replace(/[\u200b\u2060]/g, '').trim();
+}
+
 // ECMAScript whitespace used by countText; SQLite length counts Unicode code points.
 const TEXT_WHITESPACE = [
     9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233,
@@ -286,6 +324,7 @@ class MemoRepository {
         this.request = request;
         this.doc = doc;
         this.history = null;
+        this.contentProjections = new Map();
     }
     async sql(stmt) {
         // Native writes queue transactions and indexing separately from API success.
@@ -300,7 +339,12 @@ class MemoRepository {
         return Promise.all(
             rows.map(async row => {
                 const body = await this.nativeBody(row.id, row.type === 'd');
-                return { id: row.id, content: parseMemoMarkdown(body.markdown).text };
+                return {
+                    id: row.id,
+                    content: body.dom.includes('custom-qingmo-transcript="next"')
+                        ? memoContentText(body.dom, this.doc)
+                        : parseMemoMarkdown(body.markdown).text
+                };
             })
         );
     }
@@ -310,7 +354,7 @@ class MemoRepository {
     }
     async get(id) {
         const rows = await this
-            .sql(`${TREE} SELECT m.id,m.created,m.type,m.root_id,r.content AS source,day.value AS qingmoDay,added.value AS added,marker.value AS marker,pinned.value AS pinned,
+            .sql(`${TREE} SELECT m.id,m.created,m.type,m.root_id,(SELECT owned.hash FROM blocks owned WHERE owned.id=m.id) AS hash,r.content AS source,day.value AS qingmoDay,added.value AS added,marker.value AS marker,pinned.value AS pinned,
       (SELECT json_group_array(DISTINCT t.name) FROM descendants d JOIN all_tags t ON t.block_id=d.id WHERE d.memo_id=m.id) AS tagsJSON
       FROM memos m JOIN blocks r ON r.id=m.root_id
       LEFT JOIN attributes day ON day.block_id=r.id AND day.name='custom-qingmo-day'
@@ -344,9 +388,27 @@ class MemoRepository {
         const markdown = editableMarkdown(sourceMarkdown, id, wholeDocument);
         return { markdown, dom: sourceDOM };
     }
+    projectContent(row, dom) {
+        const text = memoContentText(dom, this.doc);
+        const projection = {
+            hash: row.hash,
+            text,
+            searchable: memoContentText(dom, this.doc, true),
+            words: Array.from(text.replace(/\s/gu, '')).length
+        };
+        if (row.hash) this.contentProjections.set(row.id, projection);
+        return projection;
+    }
+    async contentProjection(row) {
+        const cached = this.contentProjections.get(row.id);
+        if (row.hash && cached?.hash === row.hash) return cached;
+        const body = await this.nativeBody(row.id, row.type === 'd');
+        return this.projectContent(row, body.dom);
+    }
     async hydrate(row) {
         const { markdown, dom } = await this.nativeBody(row.id, row.type === 'd');
         const parsed = parseMemoMarkdown(markdown);
+        const projection = dom.includes('custom-qingmo-transcript="next"') ? this.projectContent(row, dom) : null;
         return {
             ...row,
             pinned: row.pinned === '1',
@@ -354,7 +416,7 @@ class MemoRepository {
                 /<div\b(?=[^>]*\bdata-type="NodeAudio")(?=[^>]*\bcustom-qingmo-transcribe="pending")[^>]*>/.test(dom),
             markdown,
             dom,
-            content: parsed.text,
+            content: projection?.text ?? parsed.text,
             tags: JSON.parse(row.tagsJSON || '[]'),
             images: allImagePaths(markdown),
             external: row.type !== 's' || row.added === '1' || row.marker !== '1'
@@ -368,7 +430,8 @@ class MemoRepository {
         day = '',
         source = 'all',
         order = 'newest',
-        offset = 0
+        offset = 0,
+        metadataOnly = false
     } = {}) {
         const where = [];
         if (id) where.push(`m.id=${literal(id)}`);
@@ -401,18 +464,43 @@ class MemoRepository {
         if (source === 'native') where.push(`NOT ${external}`);
         const direction = order === 'oldest' ? 'ASC' : 'DESC';
         const start = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
-        const rows = await this
-            .sql(`${TREE} SELECT m.id,m.created,m.type,m.root_id,r.content AS source,day.value AS qingmoDay,added.value AS added,marker.value AS marker,pinned.value AS pinned,
+        const matches = [],
+            loaded = new Map();
+        let scan = keyword ? 0 : start,
+            skipped = 0;
+        while (true) {
+            const rows = await this
+                .sql(`${TREE} SELECT m.id,m.created,m.type,m.root_id,(SELECT owned.hash FROM blocks owned WHERE owned.id=m.id) AS hash,r.content AS source,day.value AS qingmoDay,added.value AS added,marker.value AS marker,pinned.value AS pinned,
       (SELECT json_group_array(DISTINCT t.name) FROM descendants d JOIN all_tags t ON t.block_id=d.id WHERE d.memo_id=m.id) AS tagsJSON
       FROM memos m JOIN blocks r ON r.id=m.root_id
       LEFT JOIN attributes day ON day.block_id=r.id AND day.name='custom-qingmo-day'
       LEFT JOIN attributes added ON added.block_id=m.id AND added.name='custom-qingmo-added'
       LEFT JOIN attributes marker ON marker.block_id=m.id AND marker.name='custom-qingmo-memo'
       LEFT JOIN attributes pinned ON pinned.block_id=m.id AND pinned.name='custom-qingmo-pinned'
-      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY CASE WHEN pinned.value='1' THEN 0 ELSE 1 END,m.created ${direction},m.id ${direction} LIMIT 21 OFFSET ${start}`);
-        const items = await Promise.all(rows.slice(0, 20).map(row => this.hydrate(row)));
-        return { items, hasMore: rows.length > 20 };
+      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY CASE WHEN pinned.value='1' THEN 0 ELSE 1 END,m.created ${direction},m.id ${direction} LIMIT 21 OFFSET ${scan}`);
+            for (const row of rows) {
+                if (keyword) {
+                    let projection = this.contentProjections.get(row.id);
+                    if (!row.hash || projection?.hash !== row.hash) {
+                        const memo = await this.hydrate(row);
+                        loaded.set(row.id, memo);
+                        projection = this.contentProjections.get(row.id) || this.projectContent(row, memo.dom);
+                    }
+                    if (!projection.searchable.toLowerCase().includes(keyword.toLowerCase())) continue;
+                    if (skipped++ < start) continue;
+                }
+                matches.push(row);
+                if (matches.length === 21) break;
+            }
+            if (!keyword || matches.length === 21 || rows.length < 21) break;
+            scan += rows.length;
+        }
+        const items = metadataOnly
+            ? matches.slice(0, 20)
+            : await Promise.all(matches.slice(0, 20).map(row => loaded.get(row.id) || this.hydrate(row)));
+        return { items, hasMore: matches.length > 20 };
     }
+
     async referenceCounts(memos) {
         if (!memos.length) return {};
         // Matches SiYuan 3.8.7 fillBlockRefCount / QueryRefCountInBox: count
@@ -643,23 +731,51 @@ class MemoRepository {
             SELECT b.id,MAX(0,${contentLength}-COALESCE(sp.excluded,0)) AS words
             FROM blocks b LEFT JOIN span_words sp ON sp.block_id=b.id WHERE b.type NOT IN ('d','audio','video','iframe') AND NOT EXISTS (SELECT 1 FROM blocks child WHERE child.parent_id=b.id)
         ), memo_words AS (
-            SELECT m.id,substr(m.created,1,8) AS day,COALESCE(SUM(w.words),0) AS words
+            SELECT m.id,m.type,substr(m.created,1,8) AS day,COALESCE(SUM(w.words),0) AS words,
+                EXISTS(SELECT 1 FROM descendants td JOIN attributes ta ON ta.block_id=td.id WHERE td.memo_id=m.id AND ta.name='custom-qingmo-transcript' AND ta.value='next') AS hasTranscript
             FROM memos m LEFT JOIN descendants d ON d.memo_id=m.id LEFT JOIN leaf_words w ON w.id=d.id
             WHERE substr(m.created,1,${prefix.length})=${literal(prefix)} GROUP BY m.id
-        ), daily AS (
-            SELECT day,COUNT(*) AS count,SUM(words) AS words FROM memo_words GROUP BY day
-        ), buckets AS (
-            SELECT ${month === null ? 'substr(day,1,6)' : 'day'} AS date,SUM(count) AS count,SUM(words) AS words,COUNT(*) AS days,MAX(count) AS maxCount,MAX(words) AS maxWords FROM daily GROUP BY ${month === null ? 'substr(day,1,6)' : 'day'}
-        ) SELECT * FROM buckets ORDER BY date`);
+        ) SELECT * FROM memo_words ORDER BY day,id`);
+        const linked = rows.filter(row => row.hasTranscript);
+        if (linked.length) {
+            const hashes = new Map(
+                (
+                    await this.sql(
+                        `SELECT id,hash FROM blocks WHERE id IN (${linked.map(row => literal(row.id)).join(',')})`
+                    )
+                ).map(row => [row.id, row.hash])
+            );
+            for (const row of linked)
+                row.words = (await this.contentProjection({ ...row, hash: hashes.get(row.id) })).words;
+        }
+        const days = new Map();
+        for (const row of rows) {
+            const day = days.get(row.day) || { date: row.day, count: 0, words: 0 };
+            day.count++;
+            day.words += row.words;
+            days.set(row.day, day);
+        }
+        const grouped = new Map();
+        for (const day of days.values()) {
+            const date = month === null ? day.date.slice(0, 6) : day.date;
+            const bucket = grouped.get(date) || { date, count: 0, words: 0, days: 0, maxCount: 0, maxWords: 0 };
+            bucket.count += day.count;
+            bucket.words += day.words;
+            bucket.days++;
+            bucket.maxCount = Math.max(bucket.maxCount, day.count);
+            bucket.maxWords = Math.max(bucket.maxWords, day.words);
+            grouped.set(date, bucket);
+        }
+        const buckets = [...grouped.values()];
         return {
             year,
             month,
-            memoCount: rows.reduce((sum, row) => sum + row.count, 0),
-            wordCount: rows.reduce((sum, row) => sum + row.words, 0),
-            recordDays: rows.reduce((sum, row) => sum + row.days, 0),
-            maxCount: Math.max(0, ...rows.map(row => row.maxCount)),
-            maxWords: Math.max(0, ...rows.map(row => row.maxWords)),
-            buckets: rows.map(row => ({ date: row.date, count: row.count, words: row.words }))
+            memoCount: buckets.reduce((sum, row) => sum + row.count, 0),
+            wordCount: buckets.reduce((sum, row) => sum + row.words, 0),
+            recordDays: buckets.reduce((sum, row) => sum + row.days, 0),
+            maxCount: Math.max(0, ...buckets.map(row => row.maxCount)),
+            maxWords: Math.max(0, ...buckets.map(row => row.maxWords)),
+            buckets: buckets.map(row => ({ date: row.date, count: row.count, words: row.words }))
         };
     }
     async stats() {
