@@ -366,5 +366,5 @@
   "transcriptCopy": "复制",
   "transcriptCopied": "已复制",
   "transcriptRetryFailed": "识别失败，请重试。",
-  "retryTranscriptionCost": "重新识别这段录音将向腾讯云计费；已有识别文字会被替换，并保留历史版本。继续？"
+  "retryTranscriptionCost": "重试会产生腾讯云费用并替换识别文字，原文保留在历史版本中。"
 }

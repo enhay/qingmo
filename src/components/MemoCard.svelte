@@ -213,7 +213,9 @@
             pending={segment.pending}
             {transcriptionConfigured}
             transcript={segment.transcript}
-            onretry={memo.external || !onretrytranscription ? undefined : () => onretrytranscription(memo, segment.id)}
+            onretry={memo.external || !onretrytranscription
+                ? undefined
+                : notifyCost => onretrytranscription(memo, segment.id, notifyCost)}
             onsettings={ontranscriptionsettings}
         />{/each}
     {#if memo.type === 'd' || !rendered.hasTags}<div class="qm-card-tags">

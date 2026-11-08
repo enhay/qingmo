@@ -68,6 +68,7 @@ export function createSharedState({ initial, persist, onSaved = () => {} }) {
                 error: value.error?.code
             };
         },
-        saveSettings: patch => settings.save(patch)
+        saveSettings: patch => settings.save(patch),
+        acknowledgeTranscriptionRetry: () => settings.acknowledgeTranscriptionRetry()
     };
 }

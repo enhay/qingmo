@@ -271,7 +271,7 @@
             notify('pinFailed');
         }
     }
-    async function transcribeMemo(memo, audioId) {
+    async function transcribeMemo(memo, audioId, notifyCost) {
         options.flushDrafts?.();
         if (shared.drafts[memo.id] || composer?.hasDraft(memo.id)) {
             notify('finishDraftFirst');
@@ -281,8 +281,8 @@
             showSettings();
             return;
         }
-        if (!win.confirm(t('retryTranscriptionCost'))) return;
         try {
+            if (await shared.acknowledgeTranscriptionRetry()) notifyCost();
             await options.transcribeMemo(memo.id, audioId);
         } catch (e) {
             notify(

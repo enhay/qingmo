@@ -38,3 +38,19 @@ test('保存位置只接受一级目录，旧模板升级后不再写回', async
     }
     assert.equal(settings.value.rootPath, '/速记');
 });
+
+// 设置恢复或重试入口调整时，不能重新弹出已经提示过的计费说明。
+test('重试计费提示只出现一次，重新读取设置后不再提示', async () => {
+    let persisted;
+    const settings = createSettings({
+        initial: {},
+        persist: async value => {
+            persisted = structuredClone(value);
+        }
+    });
+    assert.equal(await settings.acknowledgeTranscriptionRetry(), true);
+    assert.equal(persisted.transcriptionRetryHintSeen, true);
+    assert.equal(await settings.acknowledgeTranscriptionRetry(), false);
+    const reopened = createSettings({ initial: persisted, persist: async () => {} });
+    assert.equal(await reopened.acknowledgeTranscriptionRetry(), false);
+});

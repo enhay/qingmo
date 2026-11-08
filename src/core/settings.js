@@ -12,6 +12,11 @@ export function createSettings({ initial, persist, onChange = () => {} }) {
         get value() {
             return current;
         },
+        async acknowledgeTranscriptionRetry() {
+            if (current.transcriptionRetryHintSeen) return false;
+            await this.save({ transcriptionRetryHintSeen: true });
+            return true;
+        },
         save(patch) {
             const changes = { ...patch };
             // 标签页与侧栏共享同一文件；下一次保存须合并上一次已写入的值。

@@ -76,10 +76,11 @@
     async function retry() {
         if (retrying) return;
         error = '';
+        hint = '';
         copied = false;
         retrying = true;
         try {
-            await onretry();
+            await onretry(() => (hint = t('retryTranscriptionCost')));
         } catch {
             error = t('transcriptRetryFailed');
         } finally {

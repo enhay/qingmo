@@ -7,7 +7,8 @@ const DEFAULT_SETTINGS = {
     favoriteTags: [],
     reviewScope: { tag: '', start: '', end: '' },
     tencentSecretId: '',
-    tencentSecretKey: ''
+    tencentSecretKey: '',
+    transcriptionRetryHintSeen: false
 };
 // 收录开关标签：正文或文档标签精确等于它时收入轻墨（PRD 6.1）。
 const COLLECT_TAG = '轻墨';
