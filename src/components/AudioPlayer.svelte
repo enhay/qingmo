@@ -197,9 +197,12 @@
     :global(.qm-audio-expand) {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         color: var(--qm-text-secondary);
         font-size: 12px;
+    }
+    .qm-audio-time + :global(.qm-audio-expand) {
+        margin-inline-start: 10px;
     }
     .qm-audio-transcript {
         padding: 8px 0;
