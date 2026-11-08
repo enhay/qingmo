@@ -719,13 +719,11 @@ class MemoRepository {
         if (typeof text !== 'string' || !Array.isArray(images) || !images.every(validImage))
             throw Object.assign(new Error('MEMO_INVALID'), { code: 'MEMO_INVALID' });
         if (!text.trim() && !images.length) throw Object.assign(new Error('MEMO_EMPTY'), { code: 'MEMO_EMPTY' });
-        let attrs = { 'custom-qingmo-memo': '1' };
+        let attrs = { 'custom-qingmo-memo': '1' },
+            current;
         if (id) {
-            const rows = await this.sql(
-                `WITH RECURSIVE ${MEMOS} SELECT id,type FROM memos WHERE id=${literal(id)} LIMIT 1`
-            );
-            if (!rows.length) throw Object.assign(new Error('MEMO_NOT_FOUND'), { code: 'MEMO_NOT_FOUND' });
-            const current = await this.get(id);
+            current = await this.get(id);
+            if (!current) throw Object.assign(new Error('MEMO_NOT_FOUND'), { code: 'MEMO_NOT_FOUND' });
             const original = parseMemoMarkdown(current.markdown);
             const proposed = parseMemoMarkdown(text);
             if (
@@ -734,7 +732,7 @@ class MemoRepository {
             )
                 return { id };
             attrs = { ...(await this.request('/api/attr/getBlockAttrs', { id })), id };
-            if (rows[0].type === 'p') {
+            if (current.type === 'p') {
                 if (
                     images.length ||
                     /\n\s*\n/.test(text) ||
@@ -758,7 +756,7 @@ class MemoRepository {
                 });
                 return { id };
             }
-            if (rows[0].type !== 's')
+            if (current.type !== 's')
                 throw Object.assign(new Error('MEMO_NOT_EDITABLE'), { code: 'MEMO_NOT_EDITABLE' });
         }
         if (!id)
@@ -784,7 +782,6 @@ class MemoRepository {
         const data = `{{{row\n${body}\n}}}\n{: ${ial}}`;
         if (id) {
             if (this.history) {
-                const current = await this.get(id);
                 if (this.history.sameContent(current, data)) return { id };
                 await this.history.snapshot(current);
             }

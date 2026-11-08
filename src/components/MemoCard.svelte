@@ -45,10 +45,21 @@
         const transcripts = [...preview.content.querySelectorAll('[custom-qingmo-transcript="next"]')]
             .map(node => node.nextElementSibling)
             .filter(node => node?.getAttribute('data-type') === 'NodeParagraph');
-        const prose = [...preview.content.querySelectorAll('[data-type="NodeParagraph"]')].filter(
-            node => !transcripts.includes(node) && node.textContent.replace(/[\u200b\u2060]/g, '').trim()
-        );
-        if (prose.length) for (const node of transcripts) node.remove();
+        const prose = preview.content.cloneNode(true);
+        for (const audio of prose.querySelectorAll('[custom-qingmo-transcript="next"]'))
+            if (audio.nextElementSibling?.getAttribute('data-type') === 'NodeParagraph')
+                audio.nextElementSibling.remove();
+        prose.querySelectorAll('[data-type="NodeAudio"],.protyle-attr,.protyle-icons').forEach(node => node.remove());
+        const previewAudio = preview.content.querySelectorAll('[data-type="NodeAudio"]');
+        if (
+            !prose.textContent.replace(/[\u200b\u2060]/g, '').trim() &&
+            !preview.content.querySelector('img') &&
+            previewAudio.length === 1 &&
+            previewAudio[0].getAttribute('custom-qingmo-body-initialized') !== '1' &&
+            transcripts.length === 1
+        )
+            previewAudio[0].before(transcripts[0].cloneNode(true));
+        for (const node of transcripts) node.remove();
         template.innerHTML = renderBlockDOM ? renderBlockDOM(preview.innerHTML) : renderMarkdown(parsed.text);
         hideCollectionTag(template.content, memo.tags || []);
         template.content.querySelectorAll('a').forEach(a => {

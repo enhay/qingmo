@@ -206,17 +206,62 @@ class MemoHistory {
     }
     async snapshot(memo) {
         try {
-            await this.repository.request('/api/sqlite/flushTransaction', {});
-            await this.repository.request('/api/history/createDocHistory', { id: memo.root_id });
-            // SiYuan queues history indexing separately from createDocHistory's response.
-            const key = contentKey(memo.dom, this.doc),
-                deadline = Date.now() + 5000;
-            do {
-                const result = await this.list(memo, 1);
-                if (result.versions.some(version => version.key === key)) return;
-                if (Date.now() >= deadline) break;
-                await new Promise(resolve => setTimeout(resolve, 250));
-            } while (Date.now() <= deadline);
+            const r = this.repository;
+            const historyDirs = async () => {
+                const entries = await r.request('/api/file/readDir', { path: '/history' });
+                if (!Array.isArray(entries)) throw failure('HISTORY_INVALID');
+                return entries
+                    .filter(entry => entry.isDir && /^\d{4}-\d{2}-\d{2}-\d{6}-update$/.test(entry.name))
+                    .sort((a, b) => b.name.localeCompare(a.name));
+            };
+            const before = await historyDirs();
+            const previous = before[0]?.name || '';
+            await r.request('/api/sqlite/flushTransaction', {});
+            const info = await r.request('/api/block/getBlockInfo', { id: memo.id });
+            const parts = [
+                info.box,
+                ...String(info.path || '')
+                    .split('/')
+                    .filter(Boolean)
+            ];
+            if (
+                info.rootID !== memo.root_id ||
+                parts.at(-1) !== memo.root_id + '.sy' ||
+                !parts.slice(0, -1).every(part => /^\d{14}-[a-z0-9]{7}$/.test(part))
+            )
+                throw failure('HISTORY_INVALID');
+            const key = contentKey(memo.dom, this.doc);
+            const readSnapshot = async dir => {
+                let path = '/history/' + dir.name;
+                for (let i = 0; i < parts.length; i++) {
+                    const entries = await r.request('/api/file/readDir', { path });
+                    if (!entries.some(entry => entry.name === parts[i] && entry.isDir === i < parts.length - 1))
+                        return null;
+                    path += '/' + parts[i];
+                }
+                const content = await r.request('/api/history/getDocHistoryContent', {
+                    historyPath: path.slice(1),
+                    k: '',
+                    highlight: false
+                });
+                return extractHistory(content, memo, this.doc);
+            };
+            // Native update-history filenames have second precision. A second save in
+            // that second must not overwrite a different snapshot of the same document.
+            const remaining = before[0]?.updated * 1000 + 1000 - Date.now();
+            if (remaining > 0 && remaining <= 1000) {
+                const existing = await readSnapshot(before[0]);
+                if (existing) {
+                    if (contentKey(existing.dom, this.doc) === key) return;
+                    await new Promise(resolve => setTimeout(resolve, remaining));
+                }
+            }
+            await r.request('/api/history/createDocHistory', { id: memo.root_id });
+            // Read the native snapshot itself; its search index is updated asynchronously.
+            for (const dir of (await historyDirs()).filter(dir => dir.name >= previous)) {
+                const extracted = await readSnapshot(dir);
+                if (extracted && contentKey(extracted.dom, this.doc) === key) return;
+            }
             throw failure('HISTORY_SNAPSHOT_FAILED');
         } catch (error) {
             throw failure('HISTORY_SNAPSHOT_FAILED');

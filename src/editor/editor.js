@@ -1,4 +1,4 @@
-import { normalizeTags, transformProse } from '../core/data.js';
+import { COLLECT_TAG, normalizeTags, transformProse } from '../core/data.js';
 const escapeHTML = text =>
     String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const blockId = /^\d{14}-[a-z0-9]{7}$/;
@@ -90,6 +90,34 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
         }
     }
     const transcriptTargets = new WeakMap();
+    function initializeAudioBody(node, copyToBody = true) {
+        const source = decodeURIComponent(node.dataset.qmNative);
+        if (source.includes('custom-qingmo-body-initialized="1"')) return false;
+        const transcript = transcriptTargets.get(node);
+        if (!transcript) return false;
+        const preview = element.cloneNode(true);
+        preview.querySelectorAll('[data-qm-audio],[data-qm-transcript]').forEach(item => item.remove());
+        for (const tag of preview.querySelectorAll('[data-type~="tag"]'))
+            if (tag.textContent.replace(/^#|#$/g, '') === COLLECT_TAG) tag.remove();
+        if (
+            copyToBody &&
+            element.querySelectorAll('[data-qm-audio]').length === 1 &&
+            !preview.textContent.replace(/[\u200b\u2060]/g, '').trim() &&
+            !preview.querySelector('img')
+        ) {
+            const body = doc.createElement('p');
+            body.textContent = transcript.textContent;
+            node.before(body);
+        }
+        node.dataset.qmNative = encodeURIComponent(source.replace(/}\s*$/, ' custom-qingmo-body-initialized="1"}'));
+        return true;
+    }
+    function protectTranscript(node, paragraph) {
+        transcriptTargets.set(node, paragraph);
+        paragraph.dataset.qmTranscript = '';
+        paragraph.hidden = true;
+        paragraph.contentEditable = 'false';
+    }
     function changed() {
         for (const node of element.querySelectorAll('[data-qm-audio]')) {
             const target = transcriptTargets.get(node);
@@ -291,7 +319,7 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
         }
         return template.innerHTML;
     }
-    function load(markdown, html) {
+    function load(markdown, html, { copyToBody = true } = {}) {
         original = String(markdown || '');
         dirty = false;
         range = null;
@@ -310,17 +338,27 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
                 ? renderMarkdown(normalizeTags(prepared))
                 : escapeHTML(prepared).replace(/\n/g, '<br>')
             : spliced;
-        if (useMarkdown) for (const [key, native] of protectedParts) rendered = rendered.replace(key, native);
+        if (useMarkdown)
+            for (const [key, native, source] of protectedParts) {
+                // An audio div inside Lute's placeholder paragraph produces an extra empty
+                // paragraph, breaking the association with the transcription that follows.
+                if (/^<audio\b/i.test(source))
+                    rendered = rendered.replace(new RegExp('<p\\b[^>]*>\\s*' + key + '\\s*</p>'), native);
+                rendered = rendered.replace(key, native);
+            }
         element.innerHTML = sanitize(rendered);
+        let initialized = false;
         for (const node of element.querySelectorAll('[data-qm-audio]')) {
             if (
                 decodeURIComponent(node.dataset.qmNative).includes('custom-qingmo-transcript="next"') &&
                 node.nextElementSibling
             )
-                transcriptTargets.set(node, node.nextElementSibling);
+                protectTranscript(node, node.nextElementSibling);
         }
+        for (const node of element.querySelectorAll('[data-qm-audio]'))
+            initialized = initializeAudioBody(node, copyToBody) || initialized;
         decorate();
-        if (html !== undefined || element.querySelector('u span[style],u mark')) {
+        if (html !== undefined || initialized || element.querySelector('u span[style],u mark')) {
             dirty = true;
             original = value();
             dirty = false;
@@ -727,6 +765,7 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
                 node => node.dataset.qmKey === key
             );
             if (!node) return false;
+            transcriptTargets.get(node)?.remove();
             node.remove();
             changed();
             return true;
@@ -735,11 +774,12 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
             return Array.from(element.querySelectorAll('[data-qm-audio]')).map(node => ({
                 key: node.dataset.qmKey,
                 path: node.dataset.qmAudio,
+                transcript: transcriptTargets.get(node)?.textContent.replace(/[\u200b\u2060]/g, '') || '',
                 id: decodeURIComponent(node.dataset.qmNative).match(/(?:^|\s)id="(\d{14}-[a-z0-9]{7})"/)?.[1],
                 pending: /custom-qingmo-transcribe="pending"/.test(decodeURIComponent(node.dataset.qmNative))
             }));
         },
-        applyTranscription(key, text) {
+        applyTranscription(key, text, { copyToBody = true } = {}) {
             const node = Array.from(element.querySelectorAll('[data-qm-audio]')).find(
                 node => node.dataset.qmKey === key
             );
@@ -749,7 +789,7 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
             const paragraph = previous && node.nextElementSibling === previous ? previous : doc.createElement('p');
             paragraph.textContent = text;
             node.after(paragraph);
-            transcriptTargets.set(node, paragraph);
+            protectTranscript(node, paragraph);
             node.dataset.qmNative = encodeURIComponent(
                 decodeURIComponent(node.dataset.qmNative)
                     .replace(/\s*custom-qingmo-transcribe="pending"/g, '')
@@ -764,6 +804,7 @@ function createEditor({ element, renderMarkdown, onChange, onSelection, onFiles 
                     )
                     .replace(/\n\{:\s*\}/g, '')
             );
+            initializeAudioBody(node, copyToBody);
             changed();
             return true;
         },

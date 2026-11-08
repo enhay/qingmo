@@ -192,7 +192,8 @@
         const original = memo ? parseMemoMarkdown(memo.markdown) : { text: '', images: [] };
         editor.load(
             saved?.text ?? original.text,
-            saved ? undefined : memo && renderBlockDOM ? editorHTML(memo, original.images) : undefined
+            saved ? undefined : memo && renderBlockDOM ? editorHTML(memo, original.images) : undefined,
+            { copyToBody: !(saved?.images || original.images || []).length }
         );
         value = editor.value();
         images = (saved?.images || original.images || []).filter(p => safeURL(p, true));
@@ -282,6 +283,7 @@
         }
         if (!inline && !opened) await compose(undefined, { focus: false });
         if (!inline && !opened) return;
+        if (editor.audioSegments().length) return;
         const token = ++recordSerial;
         recordStarting = true;
         seconds = 0;
@@ -397,7 +399,7 @@
                 signal: controller.signal
             });
             if (!dead && !controller.signal.aborted && id === draftId) {
-                editor.applyTranscription(segment.key, text);
+                editor.applyTranscription(segment.key, text, { copyToBody: !images.length });
                 value = editor.value();
                 syncAudio();
                 flushDraft();
@@ -749,6 +751,7 @@
         {#each audioRows as segment (segment.key)}<div class="qm-audio-draft">
                 <AudioPlayer
                     path={segment.path}
+                    transcript={segment.transcript}
                     {t}
                     pending={segment.pending && !transcribing[segment.key]}
                     transcriptionConfigured={!!(shared.settings.tencentSecretId && shared.settings.tencentSecretKey)}
@@ -924,6 +927,7 @@
                     />{/each}{/if}
             <Button
                 label={t('recordAudio')}
+                hidden={audioRows.length > 0}
                 icon="mic"
                 class="qm-record-button"
                 disabled={busy || uploading || recordStarting}
@@ -936,7 +940,7 @@
                 onclick={closeCompose}
             /><Button
                 label={t(draftId === 'new' ? 'send' : 'saveEdit')}
-                icon="send"
+                icon={draftId === 'new' ? 'send' : 'check'}
                 class="qm-send"
                 aria-busy={busy}
                 disabled={busy || uploading || recording || pendingUpload || (!value.trim() && !images.length)}

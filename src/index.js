@@ -282,7 +282,7 @@ export default class QingMoPlugin extends Plugin {
             const memo = await this.repository.get(id);
             if (!memo || !['s', 'p'].includes(memo.type) || !editor.canEdit(memo.markdown, memo.dom))
                 throw Object.assign(new Error('NATIVE_EDIT_REQUIRED'), { code: 'NATIVE_EDIT_REQUIRED' });
-            editor.load(memo.markdown, renderBlockDOM(memo.dom));
+            editor.load(memo.markdown, renderBlockDOM(memo.dom), { copyToBody: !memo.images.length });
             let baseline = memo.markdown;
             const segments = editor.audioSegments().filter(item => (audioId ? item.id === audioId : item.pending));
             if (audioId && !segments.length) throw Object.assign(new Error('MEMO_CHANGED'), { code: 'MEMO_CHANGED' });
@@ -298,7 +298,7 @@ export default class QingMoPlugin extends Plugin {
                 const current = await this.repository.get(id);
                 if (!current || current.markdown !== baseline)
                     throw Object.assign(new Error('MEMO_CHANGED'), { code: 'MEMO_CHANGED' });
-                editor.applyTranscription(segment.key, text);
+                editor.applyTranscription(segment.key, text, { copyToBody: !memo.images.length });
                 await this.repository.save({ id, text: editor.value(), images: [] }, this.settings);
                 baseline = (await this.repository.get(id)).markdown;
             }
