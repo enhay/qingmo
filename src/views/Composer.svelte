@@ -1025,7 +1025,7 @@
     }
     .qm-audio-draft {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         flex-wrap: wrap;
         gap: 6px;
         background: var(--qm-bg);
@@ -1033,11 +1033,10 @@
         margin: 6px 0;
         padding: 8px;
     }
-    .qm-audio-draft :global(.qm-audio-player) {
+    .qm-audio-draft :global(.qm-audio-block) {
         flex: 1;
         min-width: 100px;
         margin: 0;
-        padding: 0;
     }
     .qm-audio-draft span {
         font-size: 12px;
