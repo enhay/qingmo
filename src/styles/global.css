@@ -85,17 +85,6 @@
     --qm-bg: #141415;
     --qm-surface: #242425;
 }
-.qm-dock {
-    --qm-bg: var(--b3-theme-background);
-    --qm-surface: var(--b3-theme-surface);
-    --qm-text: var(--b3-theme-on-background);
-    --qm-text-secondary: var(--b3-theme-on-surface);
-    --qm-border: var(--b3-border-color);
-    --qm-brand: var(--b3-theme-primary);
-    --qm-brand-tint: color-mix(in srgb, var(--b3-theme-primary) 12%, transparent);
-    --qm-brand-ink: var(--b3-theme-primary);
-    --qm-link: var(--b3-theme-primary);
-}
 .qm-root button,
 .qm-root input,
 .qm-root textarea,
@@ -905,7 +894,9 @@
     width: 100%;
     overflow: hidden;
 }
-.qm-dock[data-qm-theme] {
+/* 思源侧栏跟随思源主题：选择器需高于亮暗与手机暗色配色，才能在暗色窄栏中生效。
+   思源主色在其浅底上对比度不足 4.5:1，浅底上的文字改用正文色。 */
+.qm-root.qm-dock[data-qm-theme] {
     --qm-bg: var(--b3-theme-background);
     --qm-surface: var(--b3-theme-surface);
     --qm-text: var(--b3-theme-on-background);
@@ -914,6 +905,8 @@
     --qm-border: var(--b3-border-color);
     --qm-border-strong: var(--b3-border-color);
     --qm-brand: var(--b3-theme-primary);
+    --qm-brand-tint: var(--b3-theme-primary-lightest);
+    --qm-brand-ink: var(--b3-theme-on-background);
     --qm-link: var(--b3-theme-primary);
     --qm-fill: var(--b3-theme-surface-lighter);
 }
