@@ -13,6 +13,7 @@
     --qm-brand: #158468;
     --qm-brand-bright: #20c59c;
     --qm-brand-tint: #e6f5f0;
+    --qm-brand-ink: #126e57;
     --qm-link: #2c66dc;
     --qm-link-tint: #eef3fe;
     --qm-heat-0: #efefef;
@@ -66,6 +67,7 @@
     --qm-text-disabled: #aaaab0;
     --qm-brand-bright: #3fc79e;
     --qm-brand-tint: #17332b;
+    --qm-brand-ink: #3fc79e;
     --qm-link: #7fa6ff;
     --qm-link-tint: #232e45;
     --qm-heat-0: #333336;
@@ -91,6 +93,7 @@
     --qm-border: var(--b3-border-color);
     --qm-brand: var(--b3-theme-primary);
     --qm-brand-tint: color-mix(in srgb, var(--b3-theme-primary) 12%, transparent);
+    --qm-brand-ink: var(--b3-theme-primary);
     --qm-link: var(--b3-theme-primary);
 }
 .qm-root button,
@@ -537,8 +540,9 @@
     background: var(--qm-border);
 }
 .qm-selected {
-    background: var(--qm-brand) !important;
-    color: #fff !important;
+    background: var(--qm-brand-tint) !important;
+    color: var(--qm-brand-ink) !important;
+    font-weight: 500;
 }
 .qm-tag-heading {
     margin: 20px 30px 8px;
@@ -558,7 +562,7 @@
     color: var(--qm-text-secondary);
 }
 .qm-selected .qm-tag-count {
-    color: #fff;
+    color: inherit;
 }
 .qm-compose-overlay {
     position: absolute;
@@ -1459,10 +1463,16 @@
     background: var(--qm-fill);
 }
 .qm-view-symbol {
-    width: 34px;
-    font-size: 26px;
-    text-align: center;
+    display: flex;
+    flex: 0 0 34px;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
     align-self: center;
+}
+.qm-view-symbol svg {
+    width: 22px;
+    height: 22px;
 }
 .qm-view-words {
     display: flex;
@@ -1483,8 +1493,13 @@
     white-space: nowrap;
 }
 .qm-view-arrow {
-    font-size: 28px;
+    display: flex;
+    align-self: center;
     color: var(--qm-text-secondary);
+}
+.qm-view-arrow svg {
+    width: 16px;
+    height: 16px;
 }
 .qm-review-stack {
     position: relative;
@@ -2214,7 +2229,7 @@
     min-height: 44px;
     border-radius: 22px;
     background: var(--qm-brand-tint);
-    color: var(--qm-brand);
+    color: var(--qm-brand-ink);
     font-size: 13px;
     padding: 0 12px;
     white-space: normal;

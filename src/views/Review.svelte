@@ -8,6 +8,14 @@
     import Icon from '../components/Icon.svelte';
     import Scope from './Scope.svelte';
     import Dialog from '../components/Dialog.svelte';
+    const VIEW_ICONS = {
+        default: 'lightbulb',
+        values: 'scale',
+        inversion: 'arrow-up-down',
+        'second-order': 'git-branch',
+        cbt: 'heart',
+        mbti: 'compass'
+    };
     const { options, shared } = getContext(CONTEXT),
         { repository, t, container, renderMarkdown, renderBlockDOM, openBlock } = options;
     let {
@@ -217,9 +225,10 @@
                     label={t(title)}
                     class="qm-view-row"
                     onclick={() => onmode(next)}
-                    ><span class="qm-view-symbol">{next === 'daily' ? '◷' : '✦'}</span><span class="qm-view-words"
-                        ><strong>{t(title)}</strong><small>{t(desc)}</small></span
-                    ><span class="qm-view-arrow" aria-hidden="true">›</span></Button
+                    ><span class="qm-view-symbol"><Icon name={next === 'daily' ? 'sparkles' : 'footprints'} /></span
+                    ><span class="qm-view-words"><strong>{t(title)}</strong><small>{t(desc)}</small></span><span
+                        class="qm-view-arrow"><Icon name="chevron-right" /></span
+                    ></Button
                 >{/each}
         </div>
         {#if shared.insight?.busy}<Button
@@ -232,10 +241,11 @@
                     label={view.title}
                     class="qm-view-row"
                     onclick={() => oninsight(view.id, '', aiScope)}
-                    ><span class="qm-view-symbol"><Icon name="grid" /></span><span class="qm-view-words"
+                    ><span class="qm-view-symbol"><Icon name={VIEW_ICONS[view.id] || 'circle-dot'} /></span><span
+                        class="qm-view-words"
                         ><span><strong>{view.title}</strong><small class="qm-view-author">{view.author}</small></span
                         ><small>{view.description}</small></span
-                    ><span class="qm-view-arrow" aria-hidden="true">›</span></Button
+                    ><span class="qm-view-arrow"><Icon name="chevron-right" /></span></Button
                 >{/each}
         </div>
     {:else if state === 'error'}<p class="qm-review-empty">{t('reviewFailed')}</p>

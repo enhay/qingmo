@@ -359,9 +359,9 @@
         flex-shrink: 0;
     }
     .qm-settings-nav button[aria-selected='true'] {
-        background: var(--qm-brand);
-        color: var(--qm-on-brand);
-        font-weight: 600;
+        background: var(--qm-brand-tint);
+        color: var(--qm-brand-ink);
+        font-weight: 500;
     }
     .qm-settings-nav button:focus-visible {
         outline: 2px solid var(--qm-brand);
@@ -514,7 +514,7 @@
         min-height: 44px;
         border-radius: 8px;
         background: var(--qm-brand-tint);
-        color: var(--qm-brand);
+        color: var(--qm-brand-ink);
         padding: 0 16px;
         flex-shrink: 0;
     }
