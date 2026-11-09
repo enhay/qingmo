@@ -2525,8 +2525,7 @@
     flex: 0 0 72px;
     color: var(--qm-text-secondary);
 }
-.qm-note-details select,
-.qm-note-details input[type='date'] {
+.qm-note-details select {
     flex: 1;
     width: 0;
     min-width: 0;
@@ -2538,20 +2537,61 @@
     min-height: 44px;
     font: inherit;
 }
+.qm-note-details .qm-task-field:has(.qm-date-shortcuts) {
+    align-items: flex-start;
+}
+.qm-task-field:has(.qm-date-shortcuts) > span {
+    line-height: 44px;
+}
 .qm-date-shortcuts {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 6px;
 }
-.qm-root .qm-date-shortcuts .qm-button {
-    padding: 0 10px;
+.qm-root .qm-date-shortcuts .qm-button,
+.qm-date-custom {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
     font-size: 13px;
-    border-radius: 8px;
-    color: var(--qm-text-secondary);
+    border-radius: 22px;
+    border: 1px solid var(--qm-border);
+    color: var(--qm-text);
+    background: var(--qm-surface);
+    white-space: nowrap;
 }
-.qm-root .qm-date-shortcuts [aria-pressed='true'] {
-    background: var(--qm-fill);
-    color: var(--qm-brand);
+.qm-root .qm-date-shortcuts [aria-pressed='true'],
+.qm-date-custom[data-state='selected'] {
+    border-color: transparent;
+    background: var(--qm-brand-tint);
+    color: var(--qm-brand-ink);
+}
+.qm-date-custom input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+}
+.qm-root[data-layout='desktop'] .qm-note-details .qm-date-shortcuts .qm-button,
+.qm-root[data-layout='desktop'] .qm-date-custom {
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 17px;
+}
+.qm-root[data-layout='desktop'] .qm-task-field:has(.qm-date-shortcuts) > span {
+    line-height: 34px;
+}
+.qm-date-custom:focus-within {
+    outline: 2px solid var(--qm-link);
+    outline-offset: 2px;
 }
 .qm-note-details .qm-done-toggle {
     display: flex;

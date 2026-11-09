@@ -67,6 +67,24 @@
         d.setDate(d.getDate() + days);
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
+    const shortcuts = [
+        ['today', dateAfter(0)],
+        ['tomorrow', dateAfter(1)],
+        ['nextMonday', dateAfter((8 - new Date().getDay()) % 7 || 7)]
+    ];
+    const custom = $derived(!!due && !shortcuts.some(([, value]) => value === due));
+    function dateLabel(value) {
+        const [y, m, d] = value.split('-').map(Number);
+        const day = '日一二三四五六'[new Date(y, m - 1, d).getDay()];
+        return (y === new Date().getFullYear() ? '' : y + '年') + `${m}月${d}日 周${day}`;
+    }
+    function openPicker(event) {
+        try {
+            event.currentTarget.showPicker();
+        } catch {
+            // 不支持或未处于用户操作中时，交给系统默认的点按行为。
+        }
+    }
 </script>
 
 <div
@@ -85,17 +103,22 @@
                 >{#each QUADRANTS as name, i}<option value={i}>{name}</option>{/each}</select
             ></label
         >
-        <label class="qm-task-field"><span>{t('todoDue')}</span><input type="date" bind:value={due} /></label>
-        <div class="qm-date-shortcuts">
-            <Button
-                label={t('today')}
-                aria-pressed={due === dateAfter(0)}
-                onclick={() => (due = dateAfter(0))}
-            /><Button
-                label={t('tomorrow')}
-                aria-pressed={due === dateAfter(1)}
-                onclick={() => (due = dateAfter(1))}
-            /><Button label={t('todoNoDate')} aria-pressed={!due} onclick={() => (due = '')} />
+        <div class="qm-task-field" role="group" aria-label={t('todoDue')}>
+            <span>{t('todoDue')}</span>
+            <div class="qm-date-shortcuts">
+                {#each shortcuts as [key, value]}<Button
+                        label={t(key)}
+                        aria-pressed={due === value}
+                        onclick={() => (due = value)}
+                    />{/each}<label class="qm-date-custom" data-state={custom ? 'selected' : 'idle'}
+                    ><span>{custom ? dateLabel(due) : t('todoPickDate')}</span><input
+                        type="date"
+                        aria-label={custom ? t('todoDue') + ' ' + dateLabel(due) : t('todoPickDate')}
+                        bind:value={due}
+                        onclick={openPicker}
+                    /></label
+                ><Button label={t('todoNoDate')} aria-pressed={!due} onclick={() => (due = '')} />
+            </div>
         </div>
         {#if task}<label class="qm-done-toggle"><input type="checkbox" bind:checked={done} />{t('todoDone')}</label
             >{/if}

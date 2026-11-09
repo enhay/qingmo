@@ -319,7 +319,7 @@
   "todoQuadrant": "所属象限",
   "todoDue": "截止日期",
   "tomorrow": "明天",
-  "todoNoDate": "未设截止日期",
+  "todoNoDate": "不设",
   "todoDone": "已完成",
   "todoSave": "保存任务",
   "todoAdd": "加入待办",
@@ -367,5 +367,7 @@
   "todoEdit": "修改待办",
   "todoAddedTo": "已加入「{quadrant}」",
   "todoView": "查看",
-  "todoAddFailed": "加入待办失败，请重试"
+  "todoAddFailed": "加入待办失败，请重试",
+  "nextMonday": "下周一",
+  "todoPickDate": "选日期"
 }
