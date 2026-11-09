@@ -2687,7 +2687,7 @@
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    background: var(--qm-todo-accent) !important;
+    background: var(--qm-brand) !important;
     color: var(--qm-on-brand) !important;
     box-shadow: var(--qm-todo-shadow);
 }
@@ -2757,7 +2757,6 @@
     --qm-task-green: #16866b;
     --qm-task-color: var(--qm-text-secondary);
     --qm-todo-bg: #f1f2f6;
-    --qm-todo-accent: #4772ff;
     --qm-todo-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 .qm-root[data-qm-theme='dark'] {
