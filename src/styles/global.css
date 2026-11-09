@@ -2400,27 +2400,31 @@
     flex-direction: column;
     background: var(--qm-surface);
     border-radius: 16px;
-    padding: 0 10px 8px;
+    padding: 6px 8px 8px;
 }
-.qm-quadrant-title {
+.qm-root .qm-quadrant-title {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
+    min-height: 40px;
+    padding: 0 6px;
     text-align: left;
-    font-size: 13px !important;
-    font-weight: 600;
-    color: var(--qm-task-color) !important;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--qm-text);
 }
 .qm-quadrant-title > span {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    width: 17px;
-    height: 17px;
+    width: 18px;
+    height: 18px;
     background: var(--qm-task-color);
     color: var(--qm-on-brand);
-    font-size: 11px;
+    font-size: 10px;
+    font-weight: 600;
 }
 .qm-quadrant-items {
     flex: 1;
@@ -2438,7 +2442,7 @@
 }
 .qm-task-row {
     display: flex;
-    gap: 6px;
+    gap: 4px;
     align-items: flex-start;
     min-height: 44px;
 }
@@ -2667,24 +2671,31 @@
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 44px;
+    width: 32px;
     height: 44px;
 }
 .qm-task-check input {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
+    margin: 0;
     accent-color: var(--qm-task-color);
 }
 .qm-todo-add {
     position: absolute;
-    right: 20px;
-    bottom: 20px;
-    width: 56px;
-    height: 56px;
+    right: 24px;
+    bottom: 24px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     background: var(--qm-todo-accent) !important;
     color: var(--qm-on-brand) !important;
     box-shadow: var(--qm-todo-shadow);
+}
+.qm-todo-add svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    margin: auto;
 }
 .qm-todo-picker {
     width: 100%;
@@ -2747,7 +2758,7 @@
     --qm-task-color: var(--qm-text-secondary);
     --qm-todo-bg: #f1f2f6;
     --qm-todo-accent: #4772ff;
-    --qm-todo-shadow: 0 8px 24px #4772ff30;
+    --qm-todo-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 .qm-root[data-qm-theme='dark'] {
     --qm-task-red: #ff8d9a;
@@ -2756,6 +2767,7 @@
     --qm-task-gray: #b8b8bc;
     --qm-task-green: #77d7b8;
     --qm-todo-bg: #191b20;
+    --qm-todo-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
 }
 .qm-task-flag[data-quadrant='1'] {
     --qm-task-color: var(--qm-task-yellow-icon);

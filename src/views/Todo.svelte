@@ -205,9 +205,9 @@
                                         >{/if}</button
                                 >
                             </div>
-                        {:else}<p class="qm-quadrant-empty">
-                                {loading ? t('loading') : error ? t('todoReadUnavailable') : t('todoEmpty')}
-                            </p>{/each}
+                        {:else}{#if loading || error || selected >= 0}<p class="qm-quadrant-empty">
+                                    {loading ? t('loading') : error ? t('todoReadUnavailable') : t('todoEmpty')}
+                                </p>{/if}{/each}
                     </div>
                 </div>{/if}
         {/each}
