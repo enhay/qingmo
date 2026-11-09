@@ -5,7 +5,6 @@
     import { parseMemoMarkdown } from '../core/data.js';
     import { hideCollectionTag } from '../core/render.js';
     import Button from './Button.svelte';
-    import Remarks from './Remarks.svelte';
     const { options, shared } = getContext(CONTEXT),
         { todos, t } = options;
     let {
@@ -116,8 +115,4 @@
                 onclick={() => run(() => todos.remove(task.id), onremoved)}
             />{/if}
     </fieldset>
-    <details class="qm-detail-remarks">
-        <summary>{t('remarks')}</summary>
-        <Remarks memoId={memo.id} {onchange} />
-    </details>
 </div>

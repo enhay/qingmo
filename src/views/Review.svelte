@@ -242,9 +242,7 @@
                     class="qm-view-row"
                     onclick={() => oninsight(view.id, '', aiScope)}
                     ><span class="qm-view-symbol"><Icon name={VIEW_ICONS[view.id] || 'circle-dot'} /></span><span
-                        class="qm-view-words"
-                        ><span><strong>{view.title}</strong><small class="qm-view-author">{view.author}</small></span
-                        ><small>{view.description}</small></span
+                        class="qm-view-words"><strong>{view.title}</strong><small>{view.description}</small></span
                     ><span class="qm-view-arrow"><Icon name="chevron-right" /></span></Button
                 >{/each}
         </div>

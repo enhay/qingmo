@@ -315,6 +315,7 @@
     bottom: calc(max(env(safe-area-inset-bottom, 0px), 16px) + 62px);
     left: 12px;
     right: 12px;
+    z-index: 7;
     display: flex;
     justify-content: center;
     pointer-events: none;
@@ -739,6 +740,17 @@
 }
 .qm-action-panel .qm-danger svg {
     color: inherit;
+}
+.qm-action-panel .qm-dialog-action > span {
+    flex: 1;
+    text-align: left;
+}
+.qm-action-panel .qm-icon-chevron {
+    width: 16px;
+    height: 16px;
+}
+.qm-action-panel .qm-quadrant-option svg {
+    color: var(--qm-task-color);
 }
 .qm-action-separator {
     height: 1px;
@@ -2233,16 +2245,6 @@
     color: var(--qm-text-secondary);
     margin: 20px 16px 8px;
 }
-.qm-view-author {
-    margin-left: 10px;
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--qm-text-secondary);
-}
-.qm-view-symbol svg {
-    width: 30px;
-    height: 30px;
-}
 
 .qm-root[data-layout='mobile'] .qm-tools {
     flex-wrap: nowrap;
@@ -2512,13 +2514,6 @@
     margin: 16px 0 0;
     min-width: 0;
 }
-.qm-detail-remarks summary {
-    padding: 0;
-    margin: 0 0 8px;
-    font-size: 14px;
-    line-height: 24px;
-    font-weight: 600;
-}
 .qm-note-details .qm-task-field {
     display: flex;
     gap: 12px;
@@ -2568,21 +2563,6 @@
 .qm-note-details .qm-primary {
     margin-top: 8px;
 }
-.qm-detail-remarks {
-    margin-top: 16px;
-    border-top: 1px solid var(--qm-border);
-}
-.qm-detail-remarks summary {
-    cursor: pointer;
-    min-height: 44px;
-    padding: 10px 0;
-    margin: 0;
-    color: var(--qm-text-secondary);
-}
-.qm-detail-remarks[open] summary {
-    color: var(--qm-text);
-    margin-bottom: 4px;
-}
 .qm-root[data-layout='desktop'] .qm-task-details-dialog {
     max-width: 640px;
     padding: 24px;
@@ -2598,10 +2578,6 @@
 .qm-confirm-actions .qm-primary {
     width: auto;
     margin: 0;
-}
-.qm-todo-added p {
-    margin: 8px 0 20px;
-    color: var(--qm-text-secondary);
 }
 .qm-todo-error {
     display: flex;
@@ -2771,11 +2747,6 @@
 
 .qm-modal-backdrop.qm-avoid-keyboard {
     bottom: var(--qm-keyboard);
-}
-
-.qm-task-result {
-    color: var(--qm-text);
-    border-color: var(--qm-border-strong);
 }
 
 .qm-remark-date {

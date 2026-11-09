@@ -9,7 +9,7 @@
     import Dialog from '../components/Dialog.svelte';
     const { options, shared } = getContext(CONTEXT),
         { todos, repository, t, openBlock } = options;
-    let { onback, ondetails, inert = false } = $props();
+    let { onback, ondetails, onadd, inert = false } = $props();
     function summary(markdown) {
         const template = options.container.ownerDocument.createElement('template');
         template.innerHTML = options.renderMarkdown(markdown || '');
@@ -273,7 +273,7 @@
                     label={summary(memo.content || memo.source)}
                     onclick={() => {
                         picking = false;
-                        ondetails(memo);
+                        onadd(memo, selected >= 0 ? selected : 3);
                     }}
                 />{/each}{#if pickMore}<Button
                     disabled={pickLoading}

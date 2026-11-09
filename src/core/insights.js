@@ -28,7 +28,6 @@ const descriptions = {
 export const INSIGHT_VIEWS = Object.entries(titles).map(([id, title]) => ({
     id,
     title,
-    author: '轻墨',
     description: descriptions[id],
     kind: 'ai',
     reference: `references/${id}.md`,
