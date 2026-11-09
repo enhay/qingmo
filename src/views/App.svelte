@@ -110,9 +110,18 @@
             taskResult = '';
         }, 3500);
     }
+    let statusTimer;
     function notify(key) {
-        status = t(key);
-        notice = /Failed|Unavailable|audioError_|finishDraftFirst/.test(key) ? t(key) : '';
+        const failed = /Failed|Unavailable|audioError_|finishDraftFirst/.test(key);
+        clearTimeout(statusTimer);
+        notice = failed ? t(key) : '';
+        status = failed ? '' : t(key);
+        // 进行中的提示由对应结果替换，其余结果提示短暂停留后自动消失。
+        if (status && key !== 'loading' && key !== 'uploading')
+            statusTimer = setTimeout(
+                () => (status = ''),
+                key === 'savedOutsideFilter' ? 6000 : status.length > 8 ? 4000 : 2400
+            );
     }
     let referenceCounts = $state({}),
         pageRequest = 0;
@@ -525,6 +534,7 @@
         dead = true;
         serial++;
         clearTimeout(searchTimer);
+        clearTimeout(statusTimer);
         finishEntryHold(null, true);
         clearTimeout(entryHold);
     }
@@ -875,10 +885,12 @@
                 </div>{/if}
         </div>
         <div class="qm-status" role="status">
-            {status}{#if status === t('savedOutsideFilter')}<Button
-                    label={t('showAll')}
-                    onclick={() => choose({ keyword: '', tag: '', kind: 'all', day: '', source: 'all' })}
-                />{/if}
+            {#if status}<span class="qm-toast"
+                    >{status}{#if status === t('savedOutsideFilter')}<Button
+                            label={t('showAll')}
+                            onclick={() => choose({ keyword: '', tag: '', kind: 'all', day: '', source: 'all' })}
+                        />{/if}</span
+                >{/if}
         </div>
         <div class="qm-entry-row" hidden={composeOpen || sideOpen || searchOpen || !!modal || !!reviewMode}>
             <Button

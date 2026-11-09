@@ -12,6 +12,7 @@
     --qm-text-disabled: #737373;
     --qm-brand: #158468;
     --qm-brand-bright: #20c59c;
+    --qm-brand-tint: #e6f5f0;
     --qm-link: #2c66dc;
     --qm-link-tint: #eef3fe;
     --qm-heat-0: #efefef;
@@ -28,6 +29,10 @@
     --qm-glass-highlight: rgba(255, 255, 255, 0.75);
     --qm-glass-shadow: rgba(0, 0, 0, 0.12);
     --qm-keyboard: 0px;
+    --qm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
     font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
     color: var(--qm-text);
     background: var(--qm-bg);
@@ -60,6 +65,7 @@
     --qm-text-placeholder: #aaaab0;
     --qm-text-disabled: #aaaab0;
     --qm-brand-bright: #3fc79e;
+    --qm-brand-tint: #17332b;
     --qm-link: #7fa6ff;
     --qm-link-tint: #232e45;
     --qm-heat-0: #333336;
@@ -84,6 +90,7 @@
     --qm-text-secondary: var(--b3-theme-on-surface);
     --qm-border: var(--b3-border-color);
     --qm-brand: var(--b3-theme-primary);
+    --qm-brand-tint: color-mix(in srgb, var(--b3-theme-primary) 12%, transparent);
     --qm-link: var(--b3-theme-primary);
 }
 .qm-root button,
@@ -315,9 +322,32 @@
     position: absolute;
     bottom: calc(max(env(safe-area-inset-bottom, 0px), 16px) + 62px);
     left: 12px;
-    right: 50px;
-    text-align: center;
+    right: 12px;
+    display: flex;
+    justify-content: center;
     pointer-events: none;
+}
+.qm-toast {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 0 14px;
+    border-radius: 16px;
+    border: 1px solid var(--qm-border);
+    background: var(--qm-surface);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    line-height: 18px;
+    pointer-events: auto;
+    animation: qm-toast-enter 0.22s var(--qm-ease);
+}
+.qm-root .qm-toast .qm-button {
+    min-height: 44px;
+    min-width: 0;
+    margin: -6px 0;
+    padding: 0 2px;
+    color: var(--qm-link);
 }
 .qm-empty {
     padding: 90px 20px;
@@ -2810,4 +2840,54 @@
     padding: 0;
     border: 0;
     background: transparent;
+}
+
+/* 轻量交互反馈：颜色渐变、触屏按下变淡、浮层淡入；减少动态效果时由上方规则关闭位移动画。 */
+.qm-root :is(button, input, textarea, select, a) {
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        opacity 0.15s ease;
+}
+@media (hover: none) {
+    .qm-root button:not(:disabled):active {
+        opacity: 0.6;
+    }
+}
+.qm-root[data-layout='desktop'] .qm-card-more:hover {
+    color: var(--qm-text) !important;
+}
+.qm-modal-backdrop {
+    animation: qm-fade-in 0.16s ease-out;
+}
+.qm-modal-backdrop > .qm-dialog:not(.qm-action-panel) {
+    animation: qm-dialog-enter 0.22s var(--qm-ease);
+}
+.qm-action-panel {
+    animation: qm-menu-enter 0.14s ease-out;
+}
+@keyframes qm-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes qm-dialog-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+}
+@keyframes qm-menu-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+@keyframes qm-toast-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
 }
