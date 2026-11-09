@@ -36,7 +36,13 @@
         mode = 'fullscreen',
         shared
     } = options;
-    const noteDetails = memo => setModal({ type: 'noteDetails', label: 'todoEdit', memo });
+    const noteDetails = (memo, quadrant) =>
+        setModal({
+            type: 'noteDetails',
+            label: shared.tasks.some(task => task.noteId === memo.id) ? 'todoDetails' : 'todoAdd',
+            memo,
+            quadrant
+        });
     setContext(CONTEXT, { options, shared, noteDetails });
     const doc = container.ownerDocument,
         win = doc.defaultView;
@@ -131,25 +137,17 @@
                 statusAction ? 6000 : status.length > 8 ? 4000 : 2400
             );
     }
-    async function addTask(memo, quadrant) {
+    function taskAdded(quadrant) {
         closeDialog();
-        if (!shared.settings.notebook) {
-            notify('chooseNotebook');
-            showSettings();
-            return;
-        }
-        try {
-            await options.todos.save(memo.id, { quadrant });
-            await refresh();
-            if (reviewMode === 'todo') await review?.refresh?.();
-            notify(
-                'todoAddedTo',
-                { quadrant: QUADRANTS[quadrant] },
-                { label: t('todoView'), run: () => goToTodo(quadrant) }
-            );
-        } catch {
-            notify('todoAddFailed');
-        }
+        notify(
+            'todoAddedTo',
+            { quadrant: QUADRANTS[quadrant] },
+            { label: t('todoView'), run: () => goToTodo(quadrant) }
+        );
+    }
+    // 任务字段只影响旗标与四象限，不重载卡片流，保留已翻到的位置。
+    async function tasksChanged() {
+        await Promise.all([review?.refresh?.(), refreshSupplementary(++refreshVersion)]);
     }
     let referenceCounts = $state({}),
         pageRequest = 0;
@@ -745,7 +743,6 @@
             bind:this={review}
             onback={closeReview}
             ondetails={noteDetails}
-            onadd={addTask}
         />{:else if reviewMode === 'statistics'}<Statistics
             onback={closeReview}
             {choose}
@@ -1097,10 +1094,11 @@
                     >
                 {:else if modal.type === 'noteDetails'}<NoteDetails
                         memo={modal.memo}
+                        initialQuadrant={modal.quadrant ?? 3}
                         onchange={refresh}
+                        ontaskchange={tasksChanged}
                         onsettings={showSettings}
-                        onadded={quadrant => addTask(modal.memo, quadrant)}
-                        onsaved={() => taskSaved('todoSaved')}
+                        onadded={taskAdded}
                         onremoved={() => taskSaved('todoRemoved')}
                     />
                 {:else if modal.type === 'remarks'}<Remarks memoId={modal.memo.id} onchange={refresh} />
@@ -1108,7 +1106,7 @@
                     {@const primary = layout === 'desktop' || modal.section !== 'more'}
                     {@const secondary = layout === 'desktop' || modal.section === 'more'}
                     {@const task = shared.tasks.find(item => item.noteId === memo.id)}
-                    {#if modal.section === 'todo'}
+                    {#if layout === 'mobile' && modal.section === 'more'}
                         <Button
                             label={t('back')}
                             icon="chevron-left"
@@ -1116,133 +1114,115 @@
                             onclick={() => (modal.section = '')}><span>{t('back')}</span></Button
                         >
                         <div class="qm-action-separator"></div>
-                        {#each QUADRANTS as name, i}<Button
-                                label={name}
-                                icon="flag"
-                                class="qm-dialog-action qm-quadrant-option"
-                                data-quadrant={i}
-                                onclick={() => addTask(memo, i)}><span>{name}</span></Button
-                            >{/each}
-                    {:else}{#if layout === 'mobile' && modal.section === 'more'}
-                            <Button
-                                label={t('back')}
-                                icon="chevron-left"
-                                class="qm-dialog-action"
-                                onclick={() => (modal.section = '')}><span>{t('back')}</span></Button
-                            >
-                            <div class="qm-action-separator"></div>
-                        {/if}
-                        {#if primary}{#if memo.type === 'p' || memo.type === 's'}<Button
-                                    label={t('edit')}
-                                    icon="edit"
-                                    class="qm-dialog-action"
-                                    onclick={() => {
-                                        const selected = memo;
-                                        closeDialog();
-                                        compose(selected);
-                                    }}><span>{t('edit')}</span></Button
-                                >{:else}<Button
-                                    label={t('nativeEdit')}
-                                    icon="edit"
-                                    class="qm-dialog-action"
-                                    onclick={() => {
-                                        const id = memo.id;
-                                        closeDialog();
-                                        openBlock(id);
-                                    }}><span>{t('nativeEdit')}</span></Button
-                                >{/if}<Button
-                                label={t('copy')}
-                                icon="copy"
-                                class="qm-dialog-action"
-                                onclick={() => copyText(parseMemoMarkdown(memo.markdown).text)}
-                                ><span>{t('copy')}</span></Button
-                            >{/if}{#if secondary}<Button
-                                label={t('copyLink')}
-                                icon="link"
-                                class="qm-dialog-action"
-                                onclick={() => copyText('siyuan://blocks/' + memo.id, 'linkCopied')}
-                                ><span>{t('copyLink')}</span></Button
-                            >
-                        {/if}
-                        {#if primary}{#if layout === 'desktop'}<div class="qm-action-separator"></div>{/if}
-                            <Button
-                                label={t(memo.pinned ? 'unpin' : 'pin')}
-                                icon="pin"
-                                class="qm-dialog-action"
-                                onclick={() => pin(memo)}><span>{t(memo.pinned ? 'unpin' : 'pin')}</span></Button
-                            >{/if}{#if secondary}<Button
-                                label={t('continueReference')}
-                                icon="quote"
+                    {/if}
+                    {#if primary}{#if memo.type === 'p' || memo.type === 's'}<Button
+                                label={t('edit')}
+                                icon="edit"
                                 class="qm-dialog-action"
                                 onclick={() => {
                                     const selected = memo;
                                     closeDialog();
-                                    closeReview();
-                                    composer.reference(selected);
-                                }}><span>{t('continueReference')}</span></Button
-                            >{/if}{#if primary}<Button
-                                label={t('aiInsight')}
-                                icon="grid"
-                                class="qm-dialog-action"
-                                onclick={() => {
-                                    const id = memo.id;
-                                    closeDialog();
-                                    openInsight('default', id);
-                                }}><span>{t('aiInsight')}</span></Button
-                            >{/if}{#if secondary}
-                            <div class="qm-action-separator"></div>
-                            <Button
-                                label={t('history')}
-                                icon="history"
-                                class="qm-dialog-action"
-                                onclick={() => showHistory(memo)}><span>{t('history')}</span></Button
-                            ><Button
-                                label={t('openNative')}
-                                icon="exit"
+                                    compose(selected);
+                                }}><span>{t('edit')}</span></Button
+                            >{:else}<Button
+                                label={t('nativeEdit')}
+                                icon="edit"
                                 class="qm-dialog-action"
                                 onclick={() => {
                                     const id = memo.id;
                                     closeDialog();
                                     openBlock(id);
-                                }}><span>{t('openNative')}</span></Button
-                            >
-                        {/if}
-                        {#if layout === 'mobile' && primary}
-                            <Button
-                                label={t('moreActions')}
-                                icon="more"
-                                class="qm-dialog-action"
-                                aria-expanded={false}
-                                onclick={() => (modal.section = 'more')}><span>{t('moreActions')}</span></Button
-                            >
-                        {/if}
-                        {#if primary}
-                            <Button
-                                label={t(task ? 'todoEdit' : 'todoAdd')}
-                                icon="flag"
-                                class="qm-dialog-action"
-                                aria-haspopup={task ? 'dialog' : 'menu'}
-                                onclick={() => (task ? noteDetails(memo) : (modal.section = 'todo'))}
-                                ><span>{t(task ? 'todoEdit' : 'todoAdd')}</span>{#if !task}<Icon
-                                        name="chevron"
-                                    />{/if}</Button
-                            ><Button
-                                label={t('remarks')}
-                                icon="message"
-                                class="qm-dialog-action"
-                                aria-haspopup="dialog"
-                                onclick={() => setModal({ type: 'remarks', label: 'remarks', memo })}
-                                ><span>{t('remarks')}</span></Button
-                            >
-                            <div class="qm-action-separator"></div>
-                            <Button
-                                label={t(memo.external ? 'removeMemo' : 'delete')}
-                                icon="trash"
-                                class="qm-dialog-action qm-danger"
-                                onclick={() => confirmDelete(memo)}
-                                ><span>{t(memo.external ? 'removeMemo' : 'delete')}</span></Button
-                            >
-                        {/if}{/if}
+                                }}><span>{t('nativeEdit')}</span></Button
+                            >{/if}<Button
+                            label={t('copy')}
+                            icon="copy"
+                            class="qm-dialog-action"
+                            onclick={() => copyText(parseMemoMarkdown(memo.markdown).text)}
+                            ><span>{t('copy')}</span></Button
+                        >{/if}{#if secondary}<Button
+                            label={t('copyLink')}
+                            icon="link"
+                            class="qm-dialog-action"
+                            onclick={() => copyText('siyuan://blocks/' + memo.id, 'linkCopied')}
+                            ><span>{t('copyLink')}</span></Button
+                        >
+                    {/if}
+                    {#if primary}{#if layout === 'desktop'}<div class="qm-action-separator"></div>{/if}
+                        <Button
+                            label={t(memo.pinned ? 'unpin' : 'pin')}
+                            icon="pin"
+                            class="qm-dialog-action"
+                            onclick={() => pin(memo)}><span>{t(memo.pinned ? 'unpin' : 'pin')}</span></Button
+                        >{/if}{#if secondary}<Button
+                            label={t('continueReference')}
+                            icon="quote"
+                            class="qm-dialog-action"
+                            onclick={() => {
+                                const selected = memo;
+                                closeDialog();
+                                closeReview();
+                                composer.reference(selected);
+                            }}><span>{t('continueReference')}</span></Button
+                        >{/if}{#if primary}<Button
+                            label={t('aiInsight')}
+                            icon="grid"
+                            class="qm-dialog-action"
+                            onclick={() => {
+                                const id = memo.id;
+                                closeDialog();
+                                openInsight('default', id);
+                            }}><span>{t('aiInsight')}</span></Button
+                        >{/if}{#if secondary}
+                        <div class="qm-action-separator"></div>
+                        <Button
+                            label={t('history')}
+                            icon="history"
+                            class="qm-dialog-action"
+                            onclick={() => showHistory(memo)}><span>{t('history')}</span></Button
+                        ><Button
+                            label={t('openNative')}
+                            icon="exit"
+                            class="qm-dialog-action"
+                            onclick={() => {
+                                const id = memo.id;
+                                closeDialog();
+                                openBlock(id);
+                            }}><span>{t('openNative')}</span></Button
+                        >
+                    {/if}
+                    {#if layout === 'mobile' && primary}
+                        <Button
+                            label={t('moreActions')}
+                            icon="more"
+                            class="qm-dialog-action"
+                            aria-expanded={false}
+                            onclick={() => (modal.section = 'more')}><span>{t('moreActions')}</span></Button
+                        >
+                    {/if}
+                    {#if primary}
+                        <Button
+                            label={t(task ? 'todoDetails' : 'todoAdd')}
+                            icon="flag"
+                            class="qm-dialog-action"
+                            aria-haspopup="dialog"
+                            onclick={() => noteDetails(memo)}><span>{t(task ? 'todoDetails' : 'todoAdd')}</span></Button
+                        ><Button
+                            label={t('remarks')}
+                            icon="message"
+                            class="qm-dialog-action"
+                            aria-haspopup="dialog"
+                            onclick={() => setModal({ type: 'remarks', label: 'remarks', memo })}
+                            ><span>{t('remarks')}</span></Button
+                        >
+                        <div class="qm-action-separator"></div>
+                        <Button
+                            label={t(memo.external ? 'removeMemo' : 'delete')}
+                            icon="trash"
+                            class="qm-dialog-action qm-danger"
+                            onclick={() => confirmDelete(memo)}
+                            ><span>{t(memo.external ? 'removeMemo' : 'delete')}</span></Button
+                        >
+                    {/if}
                 {:else if modal.type === 'delete'}{@const memo = modal.memo}
                     <p>
                         {t(

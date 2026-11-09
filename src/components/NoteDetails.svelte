@@ -5,14 +5,17 @@
     import { parseMemoMarkdown } from '../core/data.js';
     import { hideCollectionTag } from '../core/render.js';
     import Button from './Button.svelte';
+    import Icon from './Icon.svelte';
+    import Remarks from './Remarks.svelte';
     const { options, shared } = getContext(CONTEXT),
         { todos, t } = options;
     let {
         memo,
+        initialQuadrant = 3,
         onchange = () => {},
+        ontaskchange = () => {},
         onsettings = () => {},
         onadded = () => {},
-        onsaved = () => {},
         onremoved = () => {}
     } = $props();
     const preview = $derived.by(() => {
@@ -30,38 +33,77 @@
         done = $state(false),
         busy = $state(false),
         error = $state(''),
-        loaded = $state(false);
+        loaded = $state(false),
+        remarks = $state();
     let active = true;
     onDestroy(() => {
         active = false;
     });
+    function apply(row) {
+        task = row;
+        quadrant = row?.quadrant >= 0 ? row.quadrant : initialQuadrant;
+        due = row?.due || '';
+        done = row?.done || false;
+    }
     async function load() {
         error = '';
         try {
-            task = (await todos.list()).find(x => x.noteId === memo.id) || null;
-            quadrant = task?.quadrant >= 0 ? task.quadrant : 3;
-            due = task?.due || '';
-            done = task?.done || false;
+            apply((await todos.list()).find(x => x.noteId === memo.id) || null);
             loaded = true;
         } catch {
             error = t('noteDetailsFailed');
         }
     }
     onMount(load);
-    async function run(action, success) {
+    async function add() {
         if (busy) return;
         busy = true;
         error = '';
         try {
-            await action();
-            await onchange();
-            if (active) success();
+            await todos.save(memo.id, { quadrant, due, done: false });
+            await ontaskchange();
+            if (!active) return;
+            apply((await todos.list()).find(x => x.noteId === memo.id) || null);
+            // 备注失败时任务已加入，面板保留并显示备注错误与草稿。
+            if ((await remarks?.add()) !== false && active) onadded(quadrant);
         } catch {
             error = t('noteDetailsFailed');
         } finally {
             busy = false;
         }
     }
+    // 已有任务改完立即保存；失败时恢复为保存前的值。
+    async function update(patch) {
+        if (!task || busy) return;
+        const previous = { quadrant, due, done };
+        ({ quadrant = quadrant, due = due, done = done } = patch);
+        busy = true;
+        error = '';
+        try {
+            await todos.patch(task.id, patch);
+            await ontaskchange();
+        } catch {
+            if (active) ({ quadrant, due, done } = previous);
+            error = t('noteDetailsFailed');
+        } finally {
+            busy = false;
+        }
+    }
+    async function remove() {
+        if (busy) return;
+        busy = true;
+        error = '';
+        try {
+            await todos.remove(task.id);
+            await ontaskchange();
+            if (active) onremoved();
+        } catch {
+            error = t('noteDetailsFailed');
+        } finally {
+            busy = false;
+        }
+    }
+    const choose = patch => (task ? update(patch) : ({ quadrant = quadrant, due = due } = patch));
     function dateAfter(days) {
         const d = new Date();
         d.setDate(d.getDate() + days);
@@ -92,50 +134,74 @@
     aria-busy={busy || !loaded}
     data-state={busy ? 'saving' : error ? 'error' : loaded ? 'ready' : 'loading'}
 >
-    <div class="qm-body qm-detail-preview">{@html preview}</div>
+    <div class="qm-task-head" data-state={done ? 'done' : 'open'}>
+        {#if task}<label class="qm-task-check"
+                ><input
+                    type="checkbox"
+                    checked={done}
+                    disabled={busy}
+                    aria-label={t('todoDone')}
+                    onchange={event => {
+                        event.currentTarget.checked = done;
+                        update({ done: !done });
+                    }}
+                /></label
+            >{/if}
+        <div class="qm-body qm-detail-preview">{@html preview}</div>
+    </div>
     {#if error}<p role="alert">{error}</p>
-        <Button label={t('retry')} onclick={load} />{/if}
-    <fieldset aria-label={t('todo')} disabled={busy || !loaded}>
+        {#if !loaded}<Button label={t('retry')} onclick={load} />{/if}{/if}
+    <fieldset aria-label={t('todo')} disabled={!loaded}>
         {#if !loaded && !error}<p role="status">{t('loading')}</p>{/if}
         {#if !shared.settings.notebook}<Button label={t('chooseNotebook')} onclick={onsettings} />{/if}
-        <label class="qm-task-field"
-            ><span>{t('todoQuadrant')}</span><select bind:value={quadrant}
-                >{#each QUADRANTS as name, i}<option value={i}>{name}</option>{/each}</select
-            ></label
-        >
+        <div class="qm-task-field" role="group" aria-label={t('todoQuadrant')}>
+            <span>{t('todoQuadrant')}</span>
+            <div class="qm-date-shortcuts qm-quadrant-options">
+                {#each QUADRANTS as name, i}<Button
+                        label={name}
+                        data-quadrant={i}
+                        aria-pressed={quadrant === i}
+                        disabled={busy}
+                        onclick={() => choose({ quadrant: i })}><Icon name="flag" /><span>{name}</span></Button
+                    >{/each}
+            </div>
+        </div>
         <div class="qm-task-field" role="group" aria-label={t('todoDue')}>
             <span>{t('todoDue')}</span>
             <div class="qm-date-shortcuts">
                 {#each shortcuts as [key, value]}<Button
                         label={t(key)}
                         aria-pressed={due === value}
-                        onclick={() => (due = value)}
+                        disabled={busy}
+                        onclick={() => choose({ due: value })}
                     />{/each}<label class="qm-date-custom" data-state={custom ? 'selected' : 'idle'}
                     ><span>{custom ? dateLabel(due) : t('todoPickDate')}</span><input
                         type="date"
                         aria-label={custom ? t('todoDue') + ' ' + dateLabel(due) : t('todoPickDate')}
-                        bind:value={due}
+                        value={due}
+                        disabled={busy}
                         onclick={openPicker}
+                        onchange={event => choose({ due: event.currentTarget.value })}
                     /></label
-                ><Button label={t('todoNoDate')} aria-pressed={!due} onclick={() => (due = '')} />
+                ><Button
+                    label={t('todoNoDate')}
+                    aria-pressed={!due}
+                    disabled={busy}
+                    onclick={() => choose({ due: '' })}
+                />
             </div>
         </div>
-        {#if task}<label class="qm-done-toggle"><input type="checkbox" bind:checked={done} />{t('todoDone')}</label
-            >{/if}
-        <Button
-            class="qm-primary"
-            disabled={!shared.settings.notebook || !Number.isInteger(quadrant)}
-            label={t(busy ? 'saving' : task ? 'todoSave' : 'todoAdd')}
-            onclick={() =>
-                run(
-                    () => todos.save(memo.id, { quadrant, due, done }),
-                    () => (task ? onsaved() : onadded(quadrant))
-                )}
-        />
-        {#if task}<Button
-                class="qm-danger"
-                label={t('todoRemove')}
-                onclick={() => run(() => todos.remove(task.id), onremoved)}
-            />{/if}
     </fieldset>
+    {#if loaded}<Remarks bind:this={remarks} memoId={memo.id} {onchange} submitButton={!!task} />{/if}
+    {#if !task}<Button
+            class="qm-primary"
+            disabled={!loaded || busy || !shared.settings.notebook}
+            label={t(busy ? 'saving' : 'todoAdd')}
+            onclick={add}
+        />{:else}<Button
+            class="qm-danger qm-task-remove"
+            label={t('todoRemove')}
+            disabled={busy}
+            onclick={remove}
+        />{/if}
 </div>

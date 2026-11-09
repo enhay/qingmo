@@ -321,7 +321,6 @@
   "tomorrow": "明天",
   "todoNoDate": "不设",
   "todoDone": "已完成",
-  "todoSave": "保存任务",
   "todoAdd": "加入待办",
   "todoRemove": "移出待办",
   "remarks": "备注",
@@ -341,7 +340,6 @@
   "untitledNote": "未命名笔记",
   "remarkDraftUnavailable": "本机草稿暂时不可用，请先保存备注",
   "todoReadUnavailable": "暂时无法读取",
-  "todoSaved": "任务已保存",
   "todoRemoved": "已移出待办",
   "remarkPlaceholder": "记录进展或补充说明…",
   "remarkAdded": "备注已添加",
@@ -364,10 +362,9 @@
   "transcriptRetryFailed": "识别失败，请重试。",
   "retryTranscriptionCost": "重试会产生腾讯云费用并替换识别文字，原文保留在历史版本中。",
   "referencesFailed": "引用信息读取失败，请刷新重试",
-  "todoEdit": "修改待办",
   "todoAddedTo": "已加入「{quadrant}」",
   "todoView": "查看",
-  "todoAddFailed": "加入待办失败，请重试",
   "nextMonday": "下周一",
-  "todoPickDate": "选日期"
+  "todoPickDate": "选日期",
+  "todoDetails": "待办"
 }

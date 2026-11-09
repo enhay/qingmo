@@ -4,7 +4,7 @@
     import Button from './Button.svelte';
     const { options, shared } = getContext(CONTEXT),
         { repository, t, openBlock } = options;
-    let { memoId, onchange = () => options.onNotesChanged?.() } = $props();
+    let { memoId, onchange = () => options.onNotesChanged?.(), submitButton = true } = $props();
     let remarks = $state([]),
         busy = $state(false),
         error = $state(''),
@@ -65,8 +65,10 @@
         memoId;
         load();
     });
-    async function add() {
-        if (busy || !text.trim()) return;
+    /** 提交当前输入；没有输入时视为成功，保存失败返回 false 并保留草稿。 */
+    export async function add() {
+        if (!text.trim()) return true;
+        if (busy) return false;
         const submittedText = text;
         busy = true;
         clearTimeout(draftTimer);
@@ -78,9 +80,11 @@
             await load();
             await onchange();
             saved = true;
+            return true;
         } catch {
             persistDraft();
             error = t('remarkSaveFailed');
+            return false;
         } finally {
             busy = false;
         }
@@ -127,13 +131,13 @@
         value={text}
         disabled={busy || !loaded}
         rows="2"></textarea>
-    <div class="qm-remark-submit">
-        <span role="status">{saved ? t('remarkAdded') : ''}</span>
-        <Button
-            class="qm-remark-save"
-            label={t(busy ? 'saving' : 'addRemark')}
-            disabled={busy || !loaded || !text.trim()}
-            onclick={add}
-        />
-    </div>
+    {#if submitButton}<div class="qm-remark-submit">
+            <span role="status">{saved ? t('remarkAdded') : ''}</span>
+            <Button
+                class="qm-remark-save"
+                label={t(busy ? 'saving' : 'addRemark')}
+                disabled={busy || !loaded || !text.trim()}
+                onclick={add}
+            />
+        </div>{/if}
 </section>
