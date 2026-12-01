@@ -1070,6 +1070,9 @@
         min-width: 100px;
         margin: 0;
     }
+    :global(.qm-root[data-layout='desktop']) .qm-audio-draft :global(.qm-audio-block) {
+        max-width: 320px;
+    }
     .qm-audio-draft span {
         font-size: 12px;
         color: var(--qm-text-secondary);

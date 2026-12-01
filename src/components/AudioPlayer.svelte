@@ -21,7 +21,7 @@
             media = audio;
         if (!node || !media) return;
         const meter = playbackMeter(media, () => view.wake());
-        const view = spectrum(node, meter.read, 20);
+        const view = spectrum(node, meter.read);
         media.addEventListener('playing', view.wake);
         return () => {
             media.removeEventListener('playing', view.wake);
@@ -389,12 +389,6 @@
         flex-basis: 100%;
         padding: 0 4px 8px;
         overflow-wrap: anywhere;
-    }
-    :global(.qm-root[data-layout='desktop']) .qm-audio-block {
-        width: 320px;
-        max-width: 100%;
-        flex: 0 1 320px;
-        box-sizing: border-box;
     }
     :global(.qm-root[data-layout='desktop']) .qm-audio-player {
         gap: 6px;

@@ -52,13 +52,11 @@ function observeTheme(element, callback) {
     };
 }
 
-function spectrum(canvas, read, bands) {
+function spectrum(canvas, read, fixedBands) {
     const win = canvas.ownerDocument.defaultView;
-    const renderer = new AlwaveCanvasRenderer(canvas, { bandCount: bands, capsuleWidth: 4, capsuleSpacing: 3 });
-    const zeros = Array(bands).fill(0),
-        samples = new Float32Array(2048);
+    const renderer = new AlwaveCanvasRenderer(canvas, { bandCount: fixedBands });
+    const samples = new Float32Array(2048);
     let analyzer,
-        rate,
         frame,
         last = 0,
         settle = 0;
@@ -69,15 +67,15 @@ function spectrum(canvas, read, bands) {
         last = now;
         const meter = reduced.matches ? null : read();
         if (meter) {
-            if (rate !== meter.context.sampleRate) {
-                rate = meter.context.sampleRate;
-                analyzer = createSpectrumAnalyzer({ bandCount: bands, sampleRate: rate });
+            const { sampleRate } = meter.context;
+            if (analyzer?.sampleRate !== sampleRate || analyzer.bandCount !== renderer.bandCount) {
+                analyzer = createSpectrumAnalyzer({ bandCount: renderer.bandCount, sampleRate });
             }
             meter.getFloatTimeDomainData(samples);
             analyzer.pushSamples(samples);
             settle = now + 900;
         }
-        renderer.render(meter ? analyzer.step(dt) : zeros, dt, !!meter);
+        renderer.render(meter ? analyzer.step(dt) : [], dt, !!meter);
         if (meter || now < settle) frame = win.requestAnimationFrame(draw);
     }
     function wake() {
@@ -86,7 +84,10 @@ function spectrum(canvas, read, bands) {
     }
     function resize() {
         renderer.resize();
-        const pitch = Math.min(7, canvas.clientWidth / bands);
+        const width = canvas.clientWidth;
+        const bands = fixedBands ?? Math.max(6, Math.ceil(width / 7));
+        renderer.setBandCount(bands);
+        const pitch = Math.min(7, width / bands);
         renderer.capsuleWidth = (pitch * 4) / 7;
         renderer.capsuleSpacing = (pitch * 3) / 7;
         refreshColor();
@@ -94,7 +95,7 @@ function spectrum(canvas, read, bands) {
     function refreshColor() {
         renderer.setColor(win.getComputedStyle(canvas).color);
         if (read() || frame) wake();
-        else renderer.render(zeros, 1 / 60, false);
+        else renderer.render([], 1 / 60, false);
     }
     const observer = new win.ResizeObserver(resize);
     observer.observe(canvas);
