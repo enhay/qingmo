@@ -68,7 +68,7 @@ export async function toRecognitionWav(blob, { signal } = {}) {
     cancelled(signal);
     return pcmToWav(rendered.getChannelData(0));
 }
-export async function startRecording({ onTick, onLimit, onLevel } = {}) {
+export async function startRecording({ onTick, onLimit, onMeter } = {}) {
     if (!globalThis.navigator?.mediaDevices?.getUserMedia || !globalThis.MediaRecorder)
         throw fail('microphoneUnavailable');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -89,16 +89,17 @@ export async function startRecording({ onTick, onLimit, onLevel } = {}) {
         meterContext,
         meterSource,
         analyser;
-    if (onLevel) {
+    if (onMeter) {
         const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
         if (Context) {
             try {
                 meterContext = new Context();
                 meterSource = meterContext.createMediaStreamSource(stream);
                 analyser = meterContext.createAnalyser();
-                analyser.fftSize = 128;
+                analyser.fftSize = 2048;
                 meterSource.connect(analyser);
                 await meterContext.resume();
+                onMeter(analyser);
             } catch {
                 meterSource?.disconnect();
                 await meterContext?.close();
@@ -148,18 +149,6 @@ export async function startRecording({ onTick, onLimit, onLevel } = {}) {
     }
     timer = setInterval(() => {
         onTick?.(Math.min(60, Math.floor((Date.now() - started) / 1000)));
-        if (analyser) {
-            const samples = new Uint8Array(analyser.fftSize);
-            analyser.getByteTimeDomainData(samples);
-            const levels = Array.from({ length: 20 }, (_, index) => {
-                const from = Math.floor((index * samples.length) / 20),
-                    to = Math.floor(((index + 1) * samples.length) / 20);
-                let sum = 0;
-                for (let i = from; i < to; i++) sum += ((samples[i] - 128) / 128) ** 2;
-                return Math.min(1, Math.sqrt(sum / (to - from)));
-            });
-            onLevel(levels);
-        }
     }, 100);
     limit = setTimeout(() => {
         stop();

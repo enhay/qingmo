@@ -1,6 +1,6 @@
 <script>
     import Button from './Button.svelte';
-    import Icon from './Icon.svelte';
+    import { playbackMeter, spectrum } from '../spectrum.js';
     import { safeURL } from '../views/context.js';
     let {
         path,
@@ -13,23 +13,31 @@
         onsettings,
         transcriptionError = ''
     } = $props();
-    let peaks = $state([]),
-        hinted = $state(false),
+    let hinted = $state(false),
         hint = $state('');
-    const placeholder = Array.from(
-        { length: 48 },
-        (_, index) => [0.25, 0.4, 0.7, 0.55, 0.9, 0.45, 0.3, 0.6][index % 8]
-    );
+    let surface = $state();
+    $effect(() => {
+        const node = surface,
+            media = audio;
+        if (!node || !media) return;
+        const meter = playbackMeter(media, () => view.wake());
+        const view = spectrum(node, meter.read, 20);
+        media.addEventListener('playing', view.wake);
+        return () => {
+            media.removeEventListener('playing', view.wake);
+            view.dispose();
+            meter.dispose();
+        };
+    });
     let player,
         visible = $state(false);
     $effect(() => {
         const url = safeURL(path, true);
         const node = player;
-        if (!node || !audioService) return;
+        if (!node || !audio || !audioService) return;
         let active = true,
             requested = false;
         visible = false;
-        peaks = [];
         decodedDuration = null;
         nativeDuration = null;
         elapsed = 0;
@@ -44,23 +52,27 @@
             try {
                 const result = await audioService.waveform(url);
                 if (active) {
-                    peaks = result.peaks;
                     decodedDuration = result.duration;
                 }
             } catch {
                 /* Native playback remains available when Web Audio cannot decode the recording. */
             }
         }
+        const media = audio;
+        function metadata() {
+            if (!Number.isFinite(media.duration) || media.duration <= 0) loadWaveform();
+        }
+        media.addEventListener('loadedmetadata', metadata);
         const observer = new node.ownerDocument.defaultView.IntersectionObserver(entries => {
             if (entries.some(entry => entry.isIntersecting)) {
                 visible = true;
                 observer.disconnect();
-                loadWaveform();
             }
         });
         observer.observe(node);
         return () => {
             active = false;
+            media.removeEventListener('loadedmetadata', metadata);
             observer?.disconnect();
             audioService.release(audio);
         };
@@ -107,7 +119,7 @@
             error = t('copyFailed');
         }
     }
-    let audio,
+    let audio = $state(),
         playing = $state(false),
         nativeDuration = $state(null),
         decodedDuration = $state(null),
@@ -154,20 +166,9 @@
             onerror={() => (failed = true)}
         ></audio>
         <Button label={t(playing ? 'pauseAudio' : 'playAudio')} icon={playing ? 'pause' : 'play'} onclick={toggle} />
-        <div class="qm-audio-waveform" data-phase={peaks.length ? 'ready' : 'placeholder'} data-progress={progress}>
-            <svg viewBox="0 0 192 28" preserveAspectRatio="none" aria-hidden="true">
-                {#each peaks.length ? peaks : placeholder as peak, index}<rect
-                        x={index * 4}
-                        y={14 - Math.max(2, peak * 24) / 2}
-                        width="2"
-                        height={Math.max(2, peak * 24)}
-                        rx="1"
-                        fill={duration && (index + 0.5) / (peaks.length || placeholder.length) <= progress
-                            ? 'var(--qm-brand-bright)'
-                            : 'var(--qm-border-strong)'}
-                    />{/each}
-            </svg>
-            <span class="qm-audio-cursor" style:left={`${progress * 100}%`} aria-hidden="true"></span>
+        <div class="qm-audio-waveform" data-progress={progress}>
+            <canvas bind:this={surface} aria-hidden="true"></canvas>
+            <span class="qm-audio-cursor" style:width={`${progress * 100}%`} aria-hidden="true"></span>
             <input
                 class="qm-audio-progress"
                 type="range"
@@ -187,8 +188,7 @@
                 class="qm-audio-expand"
                 label={t(expanded ? 'collapseTranscript' : 'expandTranscript')}
                 aria-expanded={expanded}
-                onclick={expand}
-                ><span>{t('audioMore')}</span><span class="qm-audio-chevron"><Icon name="chevron" /></span></Button
+                onclick={expand}><span>{t('audioMore')}</span></Button
             >{/if}
         {#if failed}<span class="qm-audio-status" role="status">{t('audioPlaybackFailed')}</span>
         {/if}
@@ -231,33 +231,14 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        width: 56px;
-        min-width: 56px;
+        width: auto;
+        min-width: 36px;
         box-sizing: border-box;
         padding: 0 6px;
         white-space: nowrap;
         color: var(--qm-text-secondary);
         font-size: 12px;
         line-height: 16px;
-    }
-    .qm-audio-chevron {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 16px;
-        width: 16px;
-        height: 16px;
-        transform: rotate(90deg);
-    }
-    .qm-audio-chevron :global(svg) {
-        width: 16px;
-        height: 16px;
-    }
-    :global(.qm-audio-expand[aria-expanded='true']) .qm-audio-chevron {
-        transform: rotate(-90deg);
-    }
-    .qm-audio-time + :global(.qm-audio-expand) {
-        margin-inline-start: 10px;
     }
     .qm-audio-transcript {
         padding: 0 12px 0;
@@ -302,11 +283,21 @@
         flex-wrap: wrap;
         gap: 8px;
         min-width: 0;
-        min-height: 40px;
+        min-height: 34px;
         padding: 0 8px;
         color: var(--qm-text-secondary);
         font-size: 12px;
         font-variant-numeric: tabular-nums;
+    }
+    .qm-audio-player :global(button) {
+        position: relative;
+        height: 34px;
+        min-height: 34px;
+    }
+    .qm-audio-player :global(button)::before {
+        content: '';
+        position: absolute;
+        inset: -5px 0;
     }
     .qm-audio-player audio {
         display: none;
@@ -322,23 +313,21 @@
         position: relative;
         flex: 1;
         min-width: 24px;
-        height: 44px;
-    }
-    .qm-audio-waveform svg {
-        position: absolute;
-        inset: 8px 0;
-        width: 100%;
         height: 28px;
-        pointer-events: none;
+        align-content: center;
+    }
+    .qm-audio-waveform canvas {
+        display: block;
+        width: 100%;
+        height: 24px;
+        color: var(--qm-brand-bright);
     }
     .qm-audio-cursor {
         position: absolute;
-        top: 6px;
-        bottom: 6px;
-        width: 2px;
-        border-radius: 1px;
-        background: var(--qm-text);
-        transform: translateX(-50%);
+        bottom: 2px;
+        left: 0;
+        height: 2px;
+        background: var(--qm-brand-bright);
         pointer-events: none;
     }
     .qm-audio-waveform:focus-within {
@@ -386,7 +375,7 @@
     }
     :global(.qm-root[data-layout='desktop']) .qm-audio-player {
         gap: 6px;
-        padding: 2px 8px;
+        padding: 0 8px;
     }
     :global(.qm-root[data-layout='desktop']) .qm-audio-player :global(button svg) {
         width: 16px;

@@ -5,6 +5,7 @@
     import { historyPlainText } from '../core/history.js';
     import { startRecording, transcribeAudio, audioErrorCode } from '../core/transcription.js';
     import RichEditor from '../editor/RichEditor.svelte';
+    import { spectrum } from '../spectrum.js';
     import Button from '../components/Button.svelte';
     import AudioPlayer from '../components/AudioPlayer.svelte';
     const { options, shared } = getContext(CONTEXT),
@@ -46,10 +47,14 @@
     const drafts = new DraftStore(storage),
         doc = options.container.ownerDocument,
         win = doc.defaultView;
-    let levels = $state([]),
-        levelHistory = $state(Array(32).fill(0)),
-        recordDate = $state(''),
+    let micMeter = $state.raw(null),
+        recordCanvas = $state(),
         recordCaret;
+    $effect(() => {
+        const node = recordCanvas,
+            meter = micMeter;
+        if (node && meter) return spectrum(node, () => meter, 20).dispose;
+    });
     const formatId = $props.id();
     let formatOpen = $state(false),
         formatControl = $state(),
@@ -295,19 +300,13 @@
         const token = ++recordSerial;
         recordStarting = true;
         seconds = 0;
-        levels = Array(20).fill(0);
-        levelHistory = Array(32).fill(0);
-        recordDate = new Date().toLocaleDateString('sv-SE');
+        micMeter = null;
         formatOpen = false;
         if (!inline) element?.blur();
         try {
             const next = await startRecording({
-                onLevel: values => {
-                    if (token === recordSerial) {
-                        levels = values;
-                        const rms = Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length);
-                        levelHistory = [...levelHistory.slice(1), Math.sqrt(rms)];
-                    }
+                onMeter: meter => {
+                    if (token === recordSerial) micMeter = meter;
                 },
                 onTick: elapsed => {
                     if (token === recordSerial) seconds = Math.floor(elapsed);
@@ -854,33 +853,17 @@
                 data-state={recordStarting ? 'starting' : seconds >= 50 ? 'ending' : 'recording'}
             >
                 <div class="qm-record-heading">
-                    <div class="qm-record-caption">
-                        <span class="qm-record-label">{t(recordStarting ? 'startingRecording' : 'recordingLabel')}</span
-                        ><i class="qm-record-dot" aria-hidden="true"></i>
-                    </div>
-                    <span class="qm-record-date">{recordDate}</span>
-                </div>
-                <span class="qm-meter" aria-hidden="true">
-                    {#each levels as level}<i style:--qm-level={Math.sqrt(level)}></i>{/each}
-                </span>
-                <div class="qm-record-wave" aria-hidden="true">
-                    <span class="qm-record-past"
-                        >{#each levelHistory as level}<i style:--qm-level={level}></i>{/each}</span
-                    >
-                    <span class="qm-record-playhead"></span>
-                    <span class="qm-record-future"
-                        >{#each Array(32) as _}<i></i>{/each}</span
+                    <span>{t(recordStarting ? 'startingRecording' : 'recordingLabel')}</span>
+                    <canvas bind:this={recordCanvas} aria-hidden="true"></canvas>
+                    <span class="qm-record-time"
+                        >{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(
+                            2,
+                            '0'
+                        )}</span
                     >
                 </div>
                 <div class="qm-record-footer">
-                    <div class="qm-record-clock">
-                        <span class="qm-record-time"
-                            >{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(
-                                2,
-                                '0'
-                            )}</span
-                        ><small>01:00</small>
-                    </div>
+                    <small> / 01:00</small>
                     <div class="qm-record-actions">
                         <Button label={t('cancelRecording')} icon="close" onclick={cancelRecording} />
                         <Button
@@ -1059,226 +1042,61 @@
         font-size: 12px;
         color: var(--qm-text-secondary);
     }
-    .qm-meter {
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        height: 24px;
-    }
-    .qm-meter i {
-        flex: 0 0 3px;
-        height: calc(4px + var(--qm-level) * 20px);
-        border-radius: 2px;
-        transition: height 100ms linear;
-        width: 3px;
-        background: var(--qm-brand-bright);
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .qm-meter {
-            width: 60px;
-            height: 2px;
-            background: var(--qm-brand-bright);
-        }
-        .qm-meter i {
-            display: none;
-        }
-    }
-    .qm-recording {
+    .qm-recording,
+    .qm-record-heading,
+    .qm-record-footer,
+    .qm-record-actions {
         display: flex;
         align-items: center;
         gap: 8px;
-        width: 100%;
-        min-width: 0;
-        height: 44px;
     }
-    .qm-record-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--qm-danger);
-        animation: qm-record-pulse 1s infinite;
+    .qm-recording,
+    .qm-record-heading {
+        flex: 1;
+        min-width: 0;
+    }
+    .qm-record-heading canvas {
+        width: 0;
+        flex: 1;
+        height: 28px;
+        color: var(--qm-brand-bright);
     }
     .qm-record-time {
-        font-size: 15px;
         font-variant-numeric: tabular-nums;
-        color: var(--qm-text);
     }
     .qm-recording[data-state='ending'] .qm-record-time {
         color: var(--qm-danger);
     }
-    .qm-recording small {
-        font-size: 13px;
-        color: var(--qm-text-secondary);
+    .qm-record-footer small {
         white-space: nowrap;
-    }
-    .qm-meter {
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        justify-content: center;
-    }
-    .qm-recording :global(button) {
-        flex-shrink: 0;
-    }
-    .qm-record-heading,
-    .qm-record-actions,
-    .qm-record-caption,
-    .qm-record-clock {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .qm-record-footer {
-        display: contents;
-    }
-    .qm-record-label,
-    .qm-record-date,
-    .qm-record-wave {
-        display: none;
+        color: var(--qm-text-secondary);
     }
     .qm-record-active,
     .qm-record-active :global(*) {
         -webkit-touch-callout: none;
-        -webkit-user-select: none;
         user-select: none;
     }
     :global(.qm-root[data-layout='mobile']) .qm-record-active > :global(:not(.qm-tools)) {
         display: none;
     }
     :global(.qm-root[data-layout='mobile']) .qm-record-active {
-        padding: 0;
-        height: 360px;
+        height: auto;
         min-height: 0;
-        bottom: max(env(safe-area-inset-bottom, 0px), 32px);
-        border-radius: 24px;
-        border: 1px solid var(--qm-border-strong);
+        padding: 8px 12px;
     }
     :global(.qm-root[data-layout='mobile']) .qm-record-active .qm-tools {
-        height: 100%;
+        height: auto;
         margin: 0;
     }
     :global(.qm-root[data-layout='mobile']) .qm-recording {
         display: grid;
-        align-items: stretch;
-        grid-template-rows: 64px minmax(100px, 1fr) 64px;
-        height: 100%;
-        gap: 16px;
-        padding: 20px 16px;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-heading {
-        flex-direction: column;
-        align-items: flex-start;
-        justify-content: flex-start;
-        gap: 5px;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-label {
-        display: inline;
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--qm-text);
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-date {
-        display: inline;
-        font-size: 12px;
-        color: var(--qm-text-secondary);
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-dot {
-        width: 4px;
-        height: 4px;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-meter {
-        display: none;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-wave {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-        align-items: center;
-        position: relative;
-        margin: 0 8px;
-        min-width: 0;
-    }
-    .qm-record-past,
-    .qm-record-future {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        min-width: 0;
-        height: 130px;
-    }
-    .qm-record-wave i {
-        flex: 0 0 2px;
-        height: 4px;
-        border-radius: 2px;
-        background: var(--qm-text-secondary);
-    }
-    .qm-record-past i {
-        height: calc(4px + var(--qm-level) * 104px);
-        background: var(--qm-text);
-        transition: height 100ms linear;
-    }
-    .qm-record-playhead {
-        position: absolute;
-        left: calc(50% - 1px);
-        top: 50%;
-        transform: translateY(-50%);
-        height: 130px;
-        width: 2px;
-        border-radius: 2px;
-        background: var(--qm-brand);
-    }
-    .qm-record-playhead::before {
-        content: '';
-        position: absolute;
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        left: -3px;
-        top: 0;
-        background: var(--qm-brand);
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-footer {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
-        gap: 12px;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-clock {
-        flex-direction: column;
-        align-items: flex-start;
         gap: 0;
     }
-    :global(.qm-root[data-layout='mobile']) .qm-record-time {
-        font-size: 30px;
-        line-height: 32px;
-        font-weight: 500;
+    :global(.qm-root[data-layout='mobile']) .qm-record-heading {
+        min-height: 32px;
     }
-    :global(.qm-root[data-layout='mobile']) .qm-record-clock small {
-        font-size: 12px;
-        line-height: 18px;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-actions {
-        gap: 12px;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-actions :global(button) {
-        flex: none;
-        width: 52px;
-        min-width: 52px;
-        height: 52px;
-        border-radius: 50%;
-        border: 1px solid var(--qm-border-strong);
-        background: var(--qm-fill);
-        box-shadow: inset 0 1px 0 var(--qm-glass-highlight);
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-actions :global(.qm-send) {
-        color: var(--qm-danger);
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-actions :global(svg) {
-        width: 22px;
-        height: 22px;
-    }
-    :global(.qm-root[data-layout='mobile']) .qm-record-actions :global(.qm-icon-stop) {
-        fill: currentColor;
+    :global(.qm-root[data-layout='mobile']) .qm-record-footer {
+        justify-content: space-between;
     }
     :global(.qm-root[data-layout='mobile']) :global(.qm-overflow-quick) {
         display: none;
@@ -1289,23 +1107,6 @@
         }
         :global(.qm-root[data-layout='mobile']) :global(.qm-overflow-quick) {
             display: inline-flex;
-        }
-    }
-    @keyframes qm-record-pulse {
-        50% {
-            opacity: 0.35;
-        }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .qm-record-dot {
-            animation: none;
-        }
-        .qm-record-past i {
-            transition: none;
-            height: 4px;
-        }
-        .qm-meter i {
-            transition: none;
         }
     }
 </style>
