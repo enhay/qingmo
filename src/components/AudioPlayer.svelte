@@ -131,7 +131,14 @@
         failed = $state(false);
     const duration = $derived(nativeDuration ?? decodedDuration);
     const progress = $derived(duration ? Math.max(0, Math.min(1, elapsed / duration)) : 0);
-    const clock = value => t('audioSeconds', { seconds: Math.ceil(value) });
+    const clock = seconds => t('audioSeconds', { seconds });
+    const totalLabel = $derived(duration === null ? '—' : clock(Math.ceil(duration)));
+    const positionLabel = $derived(progress === 1 ? totalLabel : clock(Math.floor(elapsed)));
+    const timeLabel = $derived(
+        duration !== null && elapsed < duration && (playing || elapsed > 0)
+            ? `${positionLabel} / ${totalLabel}`
+            : totalLabel
+    );
     function seek(event) {
         if (!audio || !duration) return;
         audio.currentTime = Math.max(0, Math.min(duration, Number(event.currentTarget.value)));
@@ -170,9 +177,8 @@
             onerror={() => (failed = true)}
         ></audio>
         <Button label={t(playing ? 'pauseAudio' : 'playAudio')} icon={playing ? 'pause' : 'play'} onclick={toggle} />
-        <div class="qm-audio-waveform" data-progress={progress}>
+        <div class="qm-audio-waveform" data-progress={progress} style:--progress={`${progress * 100}%`}>
             <canvas bind:this={surface} aria-hidden="true"></canvas>
-            <span class="qm-audio-cursor" style:width={`${progress * 100}%`} aria-hidden="true"></span>
             <input
                 class="qm-audio-progress"
                 type="range"
@@ -182,17 +188,11 @@
                 value={elapsed}
                 disabled={!duration || failed}
                 aria-label={t('audioProgress')}
-                aria-valuetext={`${clock(elapsed)} / ${duration === null ? '—' : clock(duration)}`}
+                aria-valuetext={`${positionLabel} / ${totalLabel}`}
                 oninput={seek}
             />
         </div>
-        <span class="qm-audio-time"
-            >{duration === null
-                ? '—'
-                : playing || elapsed > 0
-                  ? `${clock(elapsed)} / ${clock(duration)}`
-                  : clock(duration)}</span
-        >
+        <span class="qm-audio-time">{timeLabel}</span>
         {#if transcript || pending}<Button
                 class="qm-audio-expand"
                 label={t(expanded ? 'collapseTranscript' : 'expandTranscript')}
@@ -284,7 +284,7 @@
         min-width: 0;
         margin: 6px 0;
         border-radius: 8px;
-        background: var(--qm-audio-bg);
+        background: color-mix(in srgb, var(--qm-surface) 50%, var(--qm-audio-bg));
     }
     .qm-audio-player {
         display: flex;
@@ -332,40 +332,35 @@
     }
     .qm-audio-waveform canvas {
         display: block;
+        visibility: hidden;
         width: 100%;
         height: 24px;
-        color: var(--qm-brand-bright);
-    }
-    .qm-audio-waveform::before,
-    .qm-audio-cursor {
-        position: absolute;
-        bottom: 2px;
-        left: 0;
-        height: 2px;
-        border-radius: 2px;
-        pointer-events: none;
+        color: var(--qm-brand-ink);
     }
     .qm-audio-waveform::before {
         content: '';
-        right: 0;
-        background: var(--qm-border-strong);
-    }
-    .qm-audio-cursor {
-        background: var(--qm-brand-ink);
-    }
-    .qm-audio-cursor::after {
-        content: '';
         position: absolute;
-        top: 50%;
-        right: -5px;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        transform: translateY(-50%);
-        background: var(--qm-brand-ink);
+        inset-inline: 0;
+        top: calc(50% - 1px);
+        height: 2px;
+        border-radius: 1px;
+        background: linear-gradient(
+            to right,
+            var(--qm-brand-ink) var(--progress),
+            var(--qm-border-strong) var(--progress)
+        );
+        pointer-events: none;
     }
-    .qm-audio-waveform:focus-within {
-        outline: 2px solid var(--qm-brand-bright);
+    @media (prefers-reduced-motion: no-preference) {
+        .qm-audio-player[data-state='playing'] canvas {
+            visibility: visible;
+        }
+        .qm-audio-player[data-state='playing'] .qm-audio-waveform::before {
+            visibility: hidden;
+        }
+    }
+    .qm-audio-waveform:has(.qm-audio-progress:focus-visible) {
+        outline: 2px solid var(--qm-link);
         outline-offset: 2px;
         border-radius: 4px;
     }
@@ -387,10 +382,6 @@
     .qm-audio-progress:disabled {
         cursor: default;
     }
-    .qm-audio-progress:focus-visible {
-        outline: 2px solid var(--qm-brand-bright);
-        outline-offset: 2px;
-    }
     .qm-audio-time {
         flex: 0 0 auto;
         min-width: 4ch;
@@ -406,8 +397,6 @@
         max-width: 100%;
         flex: 0 1 320px;
         box-sizing: border-box;
-        border: 1px solid var(--qm-border);
-        border-radius: 16px;
     }
     :global(.qm-root[data-layout='desktop']) .qm-audio-player {
         gap: 6px;
