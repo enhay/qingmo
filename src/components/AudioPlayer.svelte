@@ -135,9 +135,7 @@
     const totalLabel = $derived(duration === null ? '—' : clock(Math.ceil(duration)));
     const positionLabel = $derived(progress === 1 ? totalLabel : clock(Math.floor(elapsed)));
     const timeLabel = $derived(
-        duration !== null && elapsed < duration && (playing || elapsed > 0)
-            ? `${positionLabel} / ${totalLabel}`
-            : totalLabel
+        playing && duration !== null ? clock(Math.max(0, Math.ceil(duration - elapsed))) : totalLabel
     );
     function seek(event) {
         if (!audio || !duration) return;
