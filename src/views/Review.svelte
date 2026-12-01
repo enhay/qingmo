@@ -202,7 +202,7 @@
     }}
 >
     <header class="qm-review-header">
-        <Button label={t('back')} icon="close" onclick={onback} /><strong
+        <Button label={t('back')} icon="chevron-left" onclick={onback} /><strong
             >{t(mode === 'views' ? 'review' : mode === 'daily' ? 'dailyReview' : 'randomWalk')}</strong
         >{#if mode === 'views'}<Button label={t('insightHistory')} icon="history" onclick={onhistory}
                 ><span>{t('insightHistory')}</span></Button
@@ -232,6 +232,7 @@
                 >{/each}
         </div>
         {#if shared.insight?.busy}<Button
+                class="qm-secondary"
                 label={t('insightBusy')}
                 onclick={() => oninsight(shared.insight.snapshot?.view.id || 'default')}
             />{/if}
@@ -246,10 +247,11 @@
                     ><span class="qm-view-arrow"><Icon name="chevron-right" /></span></Button
                 >{/each}
         </div>
-    {:else if state === 'error'}<p class="qm-review-empty">{t('reviewFailed')}</p>
-        <Button label={t('retry')} class="qm-review-retry" onclick={refresh} />
+    {:else if state === 'error'}<p class="qm-review-empty" role="alert">{t('reviewFailed')}</p>
+        <Button label={t('retry')} class="qm-review-retry qm-secondary" onclick={refresh} />
     {:else if state === 'empty'}<div class="qm-review-empty">
             {t(mode === 'daily' ? 'scopeEmpty' : 'reviewEmpty')}{#if mode === 'daily'}<Button
+                    class="qm-secondary"
                     label={t('adjustScope')}
                     onclick={onsettings}
                 />{/if}
@@ -259,7 +261,7 @@
                     .settings.reviewScope?.start || t('unlimited')} — {shared.settings.reviewScope?.end ||
                     t('unlimited')} · {t('reviewActual', { count: ids.length })}
             </p>{/if}
-        <div class="qm-review-stack">
+        <div class="qm-review-stack" data-depth={mode === 'daily' ? Math.min(2, ids.length - index - 1) : 0}>
             <MemoCard
                 editorContent={desktop && memo.id === editingId ? editorContent : undefined}
                 audioService={options.audioService}

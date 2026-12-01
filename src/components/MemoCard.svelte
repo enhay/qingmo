@@ -19,6 +19,7 @@
         onmenu,
         onimage,
         review = false,
+        enter = false,
         draft = false,
         collapseLongMemos = true,
         onedit,
@@ -150,19 +151,23 @@
     bind:this={card}
     class="qm-card"
     class:qm-review-card={review}
+    class:qm-card-enter={enter}
     data-id={memo.id}
     data-state={editorContent ? 'editing' : 'reading'}
     tabindex="-1"
     oncontextmenu={context}
 >
     <div class="qm-card-header">
-        <TaskFlag {memo} />
-        <time
-            >{#if memo.pinned}{t('pinnedLabel')} ·
-            {/if}{date.length >= 12
-                ? `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)} ${date.slice(8, 10)}:${date.slice(10, 12)}`
-                : date}{#if draft}<span title={t('hasEditDraft')}> · {t('draftLabel')}</span>{/if}</time
-        >{#if oninsight}<button type="button" class="qm-card-insight" onclick={() => oninsight(memo)}
+        <div class="qm-card-meta">
+            <TaskFlag {memo} />
+            <time
+                >{#if memo.pinned}{t('pinnedLabel')} ·
+                {/if}{date.length >= 12
+                    ? `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)} ${date.slice(8, 10)}:${date.slice(10, 12)}`
+                    : date}{#if draft}<span title={t('hasEditDraft')}> · {t('draftLabel')}</span>{/if}</time
+            >
+        </div>
+        {#if oninsight}<button type="button" class="qm-card-insight" onclick={() => oninsight(memo)}
                 ><Icon name="circle-dot" />{t('insightEntry')}</button
             >{/if}<Button
             label={t('memoActions')}

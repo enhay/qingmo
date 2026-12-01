@@ -71,6 +71,7 @@
         stats = $state({ tags: [] }),
         filter = $state({ keyword: '', tag: '', kind: 'all', day: '', source: 'all' }),
         listOrder = $state('newest'),
+        enterId = $state(''),
         loading = $state(false),
         hasMore = $state(false),
         status = $state(''),
@@ -156,7 +157,7 @@
         const token = reset ? ++serial : serial;
         const request = ++pageRequest;
         loading = true;
-        notify('loading');
+        if (!items.length) notify('loading');
         try {
             const result = await repository.list({ ...filter, order: listOrder, offset: reset ? 0 : items.length });
             if (dead || token !== serial) return;
@@ -280,6 +281,7 @@
     }
     function choose(next) {
         if (!releaseInlineEdit()) return;
+        enterId = '';
         if (reviewMode) reviewMode = '';
         clearTimeout(searchTimer);
         filter = { ...filter, ...next };
@@ -605,7 +607,7 @@
             const target = modal ? root.querySelector('.qm-dialog') : root.querySelector('.qm-sheet');
             const focusable = [
                 ...target.querySelectorAll(
-                    'button:not(:disabled),input:not(:disabled),[contenteditable="true"],select:not(:disabled),a[href]'
+                    'button:not(:disabled),input:not(:disabled),[contenteditable="true"],select:not(:disabled),textarea:not(:disabled),a[href]'
                 )
             ].filter(x => !x.hidden && x.getClientRects().length);
             const first = focusable[0],
@@ -642,13 +644,21 @@
                 if (/^(Tab|Enter| |Escape|Arrow)/.test(e.key)) pointerUsed = false;
             };
         const interruptHold = () => finishEntryHold(null, true);
-        const foreground = () => {
-            if (!doc.hidden) refresh();
-            else interruptHold();
+        let backgrounded = false;
+        const background = () => {
+            backgrounded = true;
+            interruptHold();
         };
-        win.addEventListener('blur', interruptHold);
-        doc.addEventListener('visibilitychange', foreground);
+        const foreground = () => {
+            if (doc.hidden) background();
+            else if (backgrounded) {
+                backgrounded = false;
+                refresh();
+            }
+        };
+        win.addEventListener('blur', background);
         win.addEventListener('focus', foreground);
+        doc.addEventListener('visibilitychange', foreground);
         doc.addEventListener('pointerdown', pointer, true);
         doc.addEventListener('keydown', key, true);
         const resize = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(applyLayout) : null;
@@ -661,8 +671,8 @@
             beforeDestroy();
             resize?.disconnect();
             doc.removeEventListener('visibilitychange', foreground);
+            win.removeEventListener('blur', background);
             win.removeEventListener('focus', foreground);
-            win.removeEventListener('blur', interruptHold);
             doc.removeEventListener('pointerdown', pointer, true);
             doc.removeEventListener('keydown', key, true);
             win.visualViewport?.removeEventListener('resize', keyboardChanged);
@@ -735,7 +745,7 @@
         if (modal?.type === 'image' && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) imageStep(dx < 0 ? 1 : -1);
         else if (sideOpen && dx < -60) toggleSidebar(false);
         else if (composeOpen && dy > 80 && e.target.closest('.qm-handle')) composer.closeCompose();
-        else if (!composeOpen && !reviewMode && stream.scrollTop === 0 && dy > 80) refresh();
+        else if (!modal && !sideOpen && !composeOpen && !reviewMode && stream.scrollTop === 0 && dy > 80) refresh();
     }}
 >
     {#if reviewMode === 'todo'}<Todo
@@ -792,6 +802,7 @@
             {filter}
             {choose}
             {openReview}
+            {reviewMode}
             {showSettings}
             onstatistics={() => openReview('statistics')}
             {layout}
@@ -840,7 +851,7 @@
         </header>
         {#if !inline}{@render searchBox()}{/if}
         {#if !inline}<nav class="qm-capsules" aria-label={t('views')}>
-                {#each [['views', 'grid', 'views'], ['dailyReview', 'hash', 'daily'], ['randomWalk', 'more', 'random']] as [key, icon, next]}<Button
+                {#each [['views', 'circle-dot', 'views'], ['dailyReview', 'sparkles', 'daily'], ['randomWalk', 'footprints', 'random']] as [key, icon, next]}<Button
                         label={t(key)}
                         {icon}
                         class="qm-capsule"
@@ -867,6 +878,9 @@
             role="region"
             aria-label={t('memoList')}
             aria-busy={loading}
+            onanimationend={event => {
+                if (event.animationName === 'qm-card-enter' && event.target.dataset.id === enterId) enterId = '';
+            }}
             onscroll={() => {
                 if (hasMore && stream.scrollHeight - stream.scrollTop - stream.clientHeight < 160) load(false);
             }}
@@ -880,6 +894,7 @@
                         onmenu={memoMenu}
                         onimage={image}
                     />{:else}<MemoCard
+                        enter={memo.id === enterId}
                         editorContent={inline && editingScope === 'stream' && editingId === memo.id
                             ? editMemoContent
                             : undefined}
@@ -954,7 +969,8 @@
                 }
             }}
             onnotify={notify}
-            onsaved={async (id, pending) => {
+            onsaved={async (id, pending, created) => {
+                enterId = created ? (typeof id === 'string' ? id : id.id) : '';
                 await refresh();
                 try {
                     if (
@@ -991,7 +1007,9 @@
                     />{/if}</span
             >{/if}
     </div>
-    <div class="qm-notice" role="alert" hidden={!notice}>{notice}</div>
+    <div class="qm-notice" hidden={!notice}>
+        <span role="alert">{notice}</span><Button label={t('close')} icon="close" onclick={() => (notice = '')} />
+    </div>
     {#if modal}{#key modal.type + ':' + (modal.section || '') + ':' + (modal.memo?.id || '')}
             <Dialog
                 heading={modal.type !== 'settings'}
@@ -1052,9 +1070,9 @@
                             historySelected = value;
                         }}
                     />
-                {:else if modal.type === 'image'}<div class="qm-image-position">
-                        {modal.index + 1} / {modal.images.length}
-                    </div>
+                {:else if modal.type === 'image'}{#if modal.images.length > 1}<div class="qm-image-position">
+                            {modal.index + 1} / {modal.images.length}
+                        </div>{/if}
                     <img src={safeURL(modal.images[modal.index], true)} alt={t('attachedImage')} />
                     {#if modal.index > 0}<Button
                             label={t('previousImage')}
@@ -1165,7 +1183,7 @@
                             }}><span>{t('continueReference')}</span></Button
                         >{/if}{#if primary}<Button
                             label={t('aiInsight')}
-                            icon="grid"
+                            icon="lightbulb"
                             class="qm-dialog-action"
                             onclick={() => {
                                 const id = memo.id;
@@ -1260,8 +1278,11 @@
                                     name="chevron"
                                 /></Button
                             >{/each}
-                    {:else}<Button label={t('back')} icon="chevron" class="qm-dialog-action" onclick={() => listMenu()}
-                            ><span>{t('back')}</span></Button
+                    {:else}<Button
+                            label={t('back')}
+                            icon="chevron-left"
+                            class="qm-dialog-action"
+                            onclick={() => listMenu()}><span>{t('back')}</span></Button
                         >
                         <div class="qm-action-separator"></div>
                         {#each modal.section === 'sort' ? [['newest', 'sortNewest'], ['oldest', 'sortOldest']] : [['all', 'sourceAll'], ['native', 'sourceNative'], ['external', 'sourceExternal']] as [value, key]}<Button
@@ -1318,8 +1339,10 @@
     :global(.qm-image-next) {
         right: 12px;
     }
-    :global(.qm-root[data-layout='mobile'] .qm-image-previous),
-    :global(.qm-root[data-layout='mobile'] .qm-image-next) {
-        display: none;
+    @media (hover: none) and (pointer: coarse) and (any-hover: none) {
+        :global(.qm-image-previous),
+        :global(.qm-image-next) {
+            display: none;
+        }
     }
 </style>

@@ -5,8 +5,19 @@
     import Icon from '../components/Icon.svelte';
     const { options, shared } = getContext(CONTEXT),
         { t, mode = 'fullscreen', onClose } = options;
-    let { stats, filter, choose, openReview, showSettings, flushDraft, onnotify, onTagMenu, layout, onstatistics } =
-        $props();
+    let {
+        stats,
+        filter,
+        reviewMode,
+        choose,
+        openReview,
+        showSettings,
+        flushDraft,
+        onnotify,
+        onTagMenu,
+        layout,
+        onstatistics
+    } = $props();
     let dateInput = $state();
     let expanded = $state(false),
         query = $state(''),
@@ -61,8 +72,9 @@
                 : !collapsed.some(name => node.name.startsWith(name + '/'))
         )
     );
+    let reviewSelected = $derived(['views', 'daily', 'random', 'insight'].includes(reviewMode));
     let allSelected = $derived(
-        filter.kind === 'all' && !filter.tag && !filter.day && !filter.keyword && filter.source === 'all'
+        !reviewMode && filter.kind === 'all' && !filter.tag && !filter.day && !filter.keyword && filter.source === 'all'
     );
     let nodes = $derived.by(() => {
         const nodes = new Map();
@@ -141,7 +153,13 @@
             />{/if}
     </div>
 </div>
-<button type="button" class="qm-counts" aria-label={t('viewStatistics')} onclick={onstatistics}>
+<button
+    type="button"
+    class="qm-counts"
+    aria-pressed={reviewMode === 'statistics'}
+    aria-label={t('viewStatistics')}
+    onclick={onstatistics}
+>
     {#each [['memoCount', 'notes'], ['tagCount', 'tags'], ['dayCount', 'days']] as [key, label]}<div>
             <strong>{stats[key] || 0}</strong><span>{t(label)}</span>
         </div>{/each}
@@ -167,11 +185,19 @@
         )}{/if}
 </div>
 <nav class="qm-nav">
-    <Button label={t('todo')} icon="flag" class="qm-nav-row" onclick={() => openReview('todo')}
-        ><span>{t('todo')}</span></Button
+    <Button
+        label={t('todo')}
+        icon="flag"
+        class={'qm-nav-row' + (reviewMode === 'todo' ? ' qm-selected' : '')}
+        aria-pressed={reviewMode === 'todo'}
+        onclick={() => openReview('todo')}><span>{t('todo')}</span></Button
     >
-    <Button label={t('review')} icon="grid" class="qm-nav-row" onclick={() => openReview('views')}
-        ><span>{t('review')}</span></Button
+    <Button
+        label={t('review')}
+        icon="circle-dot"
+        class={'qm-nav-row' + (reviewSelected ? ' qm-selected' : '')}
+        aria-pressed={reviewSelected}
+        onclick={() => openReview('views')}><span>{t('review')}</span></Button
     >
     <div class="qm-nav-row qm-nav-all" class:qm-selected={allSelected}>
         <Button
@@ -190,8 +216,8 @@
         {#each ['untagged', 'image', 'audio', 'link'] as kind}<Button
                 label={t(kind)}
                 icon={kind === 'image' ? 'image' : kind === 'link' ? 'link' : kind === 'audio' ? 'audio' : 'tag'}
-                class={'qm-nav-row qm-nav-child' + (filter.kind === kind ? ' qm-selected' : '')}
-                aria-pressed={filter.kind === kind}
+                class={'qm-nav-row qm-nav-child' + (!reviewMode && filter.kind === kind ? ' qm-selected' : '')}
+                aria-pressed={!reviewMode && filter.kind === kind}
                 onclick={() => choose({ kind })}><span>{t(kind)}</span></Button
             >{/each}
     </div>
@@ -215,8 +241,8 @@
         <button
             type="button"
             class="qm-tag-row"
-            class:qm-selected={filter.tag === tag.name}
-            aria-pressed={filter.tag === tag.name}
+            class:qm-selected={!reviewMode && filter.tag === tag.name}
+            aria-pressed={!reviewMode && filter.tag === tag.name}
             onclick={() => choose({ tag: filter.tag === tag.name ? '' : tag.name })}
             ><span
                 >#{#if match >= 0}{label.slice(0, match)}<strong>{label.slice(match, match + query.length)}</strong
@@ -277,6 +303,10 @@
 </section>
 
 <style>
+    .qm-counts[aria-pressed='true'] {
+        color: var(--qm-brand-ink);
+        background: var(--qm-brand-tint);
+    }
     .qm-tag-group {
         margin-top: 20px;
     }

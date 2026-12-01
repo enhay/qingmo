@@ -31,7 +31,8 @@
         pickError = $state(''),
         pickQuery = $state(''),
         pickMore = $state(false),
-        dragging = $state(null);
+        dragging = $state(null),
+        dropTarget = $state(-1);
     async function pick(reset = true) {
         if (pickLoading) return;
         picking = true;
@@ -48,7 +49,8 @@
         }
     }
     async function move(index) {
-        if (!dragging || busy) return;
+        if (!dragging || dragging.quadrant === index || busy) return;
+        dropTarget = -1;
         const row = dragging;
         dragging = null;
         busy = true;
@@ -67,6 +69,7 @@
         error = $state(''),
         busy = $state(false),
         loading = $state(true);
+    const taskNotes = $derived(new Set(items.map(row => row.noteId)));
     export async function refresh() {
         loading = true;
         try {
@@ -134,7 +137,7 @@
 >
     <header>
         <Button label={t('back')} icon="chevron-left" onclick={() => (selected < 0 ? onback() : (selected = -1))} />
-        <h2>{selected < 0 ? t('todo') : QUADRANTS[selected]}</h2>
+        <h2>{selected < 0 ? t('todo') : QUADRANTS[selected]}{completed ? ' · ' + t('todoDone') : ''}</h2>
         <div class="qm-todo-tools">
             <Button
                 bind:element={moreButton}
@@ -148,7 +151,7 @@
     </header>
     {#if error}<div class="qm-todo-error">
             <p role="alert">{error}</p>
-            <Button label={t('retry')} onclick={refresh} />
+            <Button class="qm-secondary" label={t('retry')} onclick={refresh} />
         </div>{/if}
     <div class:qm-quadrant-expanded={selected >= 0} class="qm-quadrants">
         {#each QUADRANTS as name, index}
@@ -157,8 +160,14 @@
                     role="region"
                     aria-label={name}
                     data-quadrant={index}
+                    data-drop-target={dropTarget === index}
                     ondragover={event => {
+                        if (!dragging || dragging.quadrant === index) return;
                         event.preventDefault();
+                        dropTarget = index;
+                    }}
+                    ondragleave={event => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) dropTarget = -1;
                     }}
                     ondrop={event => {
                         event.preventDefault();
@@ -182,7 +191,10 @@
                                     event.dataTransfer.setData('text/plain', row.id);
                                     event.dataTransfer.effectAllowed = 'move';
                                 }}
-                                ondragend={() => (dragging = null)}
+                                ondragend={() => {
+                                    dragging = null;
+                                    dropTarget = -1;
+                                }}
                             >
                                 <label class="qm-task-check"
                                     ><input
@@ -269,13 +281,16 @@
                 <Button label={t('retry')} onclick={() => pick()} />{:else if !candidates.length}<p role="status">
                     {t('todoNoNotes')}
                 </p>{/if}
-            {#each candidates as memo}<Button
-                    label={summary(memo.content || memo.source)}
+            {#each candidates as memo}{@const title = summary(memo.content || memo.source)}{@const exists =
+                    taskNotes.has(memo.id)}<Button
+                    label={title + (exists ? ' · ' + t('alreadyTodo') : '')}
                     onclick={() => {
                         picking = false;
                         ondetails(memo, selected >= 0 ? selected : 3);
                     }}
-                />{/each}{#if pickMore}<Button
+                    ><span class="qm-picker-title">{title}</span>{#if exists}<small>{t('alreadyTodo')}</small
+                        >{/if}</Button
+                >{/each}{#if pickMore}<Button
                     disabled={pickLoading}
                     label={t('loadMore')}
                     onclick={() => pick(false)}

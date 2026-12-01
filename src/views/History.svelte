@@ -77,7 +77,11 @@
     async function write(copy) {
         try {
             if (!copy) {
-                if (composer.hasDraft(memo.id) && !win.confirm(t('historyReplacesDraftConfirm'))) return;
+                if (
+                    composer.hasDraft(memo.id) &&
+                    (!(await options.confirmAction('historyReplacesDraftConfirm', 'historyRestore')) || dead)
+                )
+                    return;
                 const current = await repository.get(memo.id);
                 if (dead) return;
                 if (
@@ -92,7 +96,7 @@
                 if (
                     current.tags.includes(COLLECT_TAG) &&
                     !composer.draftHasNativeTag(text, current.type) &&
-                    !win.confirm(t('editRemovesTagConfirm'))
+                    (!(await options.confirmAction('editRemovesTagConfirm', 'historyRestore')) || dead)
                 )
                     return;
             } else if (!shared.settings.notebook) {

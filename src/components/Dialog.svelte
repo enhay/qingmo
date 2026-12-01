@@ -20,6 +20,11 @@
         backdrop,
         left = $state(8),
         top = $state(8);
+    function focusableControls() {
+        return [...panel.querySelectorAll(':is(button,input,select,textarea,a[href]):not(:disabled)')].filter(
+            node => node.tabIndex >= 0 && node.getClientRects().length && !node.closest('[inert]')
+        );
+    }
     onMount(() => {
         tick().then(() => {
             if (actions && root) {
@@ -37,7 +42,8 @@
                 left = Math.max(8, Math.min(x, r.width - width - 8));
                 top = Math.max(8, Math.min(y, r.height - height - 8));
             }
-            panel.querySelector('button,input,select')?.focus();
+            const controls = focusableControls();
+            (controls.find(node => !node.hasAttribute('data-dialog-close')) || controls[0] || panel).focus();
         });
     });
     function keyboard(e) {
@@ -48,11 +54,7 @@
             return;
         }
         if (e.key === 'Tab') {
-            const focusable = [
-                ...panel.querySelectorAll(
-                    'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]'
-                )
-            ].filter(node => node.getClientRects().length);
+            const focusable = focusableControls();
             const first = focusable[0],
                 last = focusable.at(-1);
             if (e.shiftKey && panel.ownerDocument.activeElement === first) {
@@ -65,7 +67,7 @@
         }
         if (actions && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
             e.preventDefault();
-            const buttons = [...panel.querySelectorAll('button:not(:disabled)')];
+            const buttons = focusableControls().filter(node => node.tagName === 'BUTTON');
             let i = buttons.indexOf(panel.ownerDocument.activeElement);
             i =
                 e.key === 'Home'
@@ -103,7 +105,7 @@
         tabindex="-1"
     >
         {#if !actions && heading}<div class="qm-dialog-heading">
-                <strong>{label}</strong><Button label={closeLabel} icon="close" onclick={onclose} />
+                <strong>{label}</strong><Button data-dialog-close label={closeLabel} icon="close" onclick={onclose} />
             </div>{/if}
         {@render children?.()}
     </div>

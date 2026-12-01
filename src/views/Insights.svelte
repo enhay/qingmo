@@ -17,6 +17,8 @@
         prepared = $state(null),
         rows = $state([]),
         preparing = $state(false),
+        copied = $state(false),
+        copyTimer,
         error = $state(''),
         scopeOpen = $state(false),
         preview = $state(false),
@@ -136,10 +138,10 @@
         followBottom = true;
         prepare();
     }
-    export function leave() {
+    export async function leave() {
         if (phase === 'saving') return;
         if (busy && active) {
-            if (!options.container.ownerDocument.defaultView.confirm(t('cancelInsightConfirm'))) return;
+            if (!(await options.confirmAction('cancelInsightConfirm', 'stopAndLeave')) || dead) return;
             insights.cancel();
         }
         onback();
@@ -152,6 +154,10 @@
                 )
                 .join('\n\n');
             await options.container.ownerDocument.defaultView.navigator.clipboard.writeText(text);
+            if (dead) return;
+            copied = true;
+            clearTimeout(copyTimer);
+            copyTimer = setTimeout(() => (copied = false), 2400);
         } catch {
             error = 'copyFailed';
         }
@@ -227,6 +233,7 @@
         } else prepare();
         return () => {
             dead = true;
+            clearTimeout(copyTimer);
             serial++;
         };
     });
@@ -234,7 +241,7 @@
 
 <section class="qm-review qm-insights" data-state={state}>
     <header class="qm-review-header">
-        <Button label={t('back')} icon="close" disabled={phase === 'saving'} onclick={leave} />
+        <Button label={t('back')} icon="chevron-left" disabled={phase === 'saving'} onclick={leave} />
         <strong>{history ? t('insightHistory') : snapshot?.view.title || t('view_' + viewId)}</strong>
         {#if conversation}<Button
                 label={t('newInsightConversation')}
@@ -328,24 +335,36 @@
             </div>
             {#if conversation}
                 <div class="qm-insight-actions">
-                    <Button label={t('openNative')} disabled={!result?.id} onclick={() => openBlock(result.id)} />
-                    <Button label={t('copyResult')} onclick={copy} />
+                    <Button
+                        class="qm-secondary"
+                        label={t('openNative')}
+                        disabled={!result?.id}
+                        onclick={() => openBlock(result.id)}
+                    />
+                    <Button class="qm-secondary" label={t(copied ? 'copied' : 'copyResult')} onclick={copy} />
                 </div>
             {/if}
         {/if}
         {#if shownError}<p class="qm-insight-error" role="alert">{t(shownError)}</p>
             {#if ['aiNotConfigured', 'aiAuthUnsupported', 'aiProtocolUnsupported', 'aiConfigInvalid'].includes(shownError)}<Button
+                    class="qm-secondary"
                     label={t('goAISettings')}
                     onclick={() => options.openAISettings()}
                 />
-            {:else if !conversation && !history}<Button label={t('retry')} disabled={preparing} onclick={prepare} />
+            {:else if !conversation && !history}<Button
+                    class="qm-secondary"
+                    label={t('retry')}
+                    disabled={preparing}
+                    onclick={prepare}
+                />
             {:else if conversation && !busy && !result?.saveError}<Button
+                    class="qm-secondary"
                     label={t('retryInsightAnswer')}
                     onclick={retry}
                 />{/if}
         {/if}
         {#if result?.saveError}<p class="qm-insight-error" role="alert">{t('insightSaveFailed')}</p>
-            <Button label={t('retrySave')} disabled={busy} onclick={save} />{/if}
+            <Button class="qm-secondary" label={t('retrySave')} disabled={busy} onclick={save} />{/if}
     </div>
     {#if !history}
         <form
@@ -382,6 +401,7 @@
                           : ''}</span
                 >
                 {#if busy && active && phase !== 'saving'}<Button
+                        class="qm-secondary"
                         label={t('stopInsight')}
                         onclick={() => insights.cancel()}
                     />
@@ -464,6 +484,9 @@
         gap: 8px;
         text-align: left;
         padding: 0;
+    }
+    :global(.qm-material-toggle[aria-expanded='true'] svg) {
+        transform: rotate(90deg);
     }
     :global(.qm-material-toggle > span) {
         flex: 1;
@@ -551,7 +574,8 @@
         flex-shrink: 0;
         background: var(--qm-surface);
         border-top: 1px solid var(--qm-border);
-        padding: 12px 16px calc(var(--qm-composer-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px);
+        padding: 12px 16px
+            calc(var(--qm-keyboard, 0px) + var(--qm-composer-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px);
     }
     .qm-insight-input-label {
         position: absolute;
@@ -590,7 +614,8 @@
         flex-wrap: wrap;
         align-items: flex-end;
         gap: 8px;
-        padding: 8px 12px calc(var(--qm-composer-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px);
+        padding: 8px 12px
+            calc(var(--qm-keyboard, 0px) + var(--qm-composer-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px);
     }
     :global(.qm-root:not([data-layout='desktop'])) .qm-insight-composer textarea {
         flex: 1;

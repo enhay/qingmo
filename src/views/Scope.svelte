@@ -63,7 +63,7 @@
 
 <div class="qm-settings qm-scope">
     {#if selecting}<div class="qm-scope-tag-heading">
-            <Button label={t('back')} icon="chevron" onclick={() => (selecting = false)} /><input
+            <Button label={t('back')} icon="chevron-left" onclick={() => (selecting = false)} /><input
                 type="search"
                 aria-label={t('findTag')}
                 placeholder={t('findTag')}
@@ -226,7 +226,7 @@
         gap: 12px;
     }
     .qm-scope :global(.qm-scope-tag[aria-pressed='true']) {
-        color: var(--qm-brand);
+        color: var(--qm-brand-ink);
     }
     .qm-scope-tag-list {
         max-height: 55vh;

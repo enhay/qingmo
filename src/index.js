@@ -1,4 +1,4 @@
-import { Plugin, Dialog, Constants, openTab, openMobileFileById, getFrontend, openSetting } from 'siyuan';
+import { Plugin, Dialog, showMessage, Constants, openTab, openMobileFileById, getFrontend, openSetting } from 'siyuan';
 import './styles/global.css';
 import { createAudioService } from './core/audio.js';
 import { createSharedState } from './state/shared.svelte.js';
@@ -118,9 +118,6 @@ export default class QingMoPlugin extends Plugin {
         this.keyboardHandler = () => {
             for (const view of this.views) view.keyboardChanged();
         };
-        this.foregroundHandler = () => {
-            if (document.visibilityState === 'visible') this.refreshViews();
-        };
         this.blockMenuHandler = event => {
             const detail = event.detail;
             const blocks = detail?.blockElements || [];
@@ -149,8 +146,7 @@ export default class QingMoPlugin extends Plugin {
                         const memo = await this.repository.get(id);
                         if (remove) {
                             if (!memo) return;
-                            if (!window.confirm(this.t('removeConfirm') + '\n' + this.t('removeTagExplanation')))
-                                return;
+                            if (!(await this.confirmAction('removeTagExplanation', 'removeMemo'))) return;
                             await this.repository.remove(id);
                         } else {
                             if (!(await this.repository.canAdd(id))) return;
@@ -159,7 +155,7 @@ export default class QingMoPlugin extends Plugin {
                         this.refreshViews();
                     } catch (error) {
                         console.error('QingMo block menu action failed', error);
-                        window.alert(this.t(remove ? 'removeFailed' : 'addFailed'));
+                        showMessage(this.t(remove ? 'removeFailed' : 'addFailed'), 5000, 'error');
                     }
                 }
             });
@@ -168,8 +164,6 @@ export default class QingMoPlugin extends Plugin {
         this.eventBus.on('sync-end', this.refreshViews);
         this.eventBus.on('mobile-keyboard-show', this.keyboardHandler);
         this.eventBus.on('mobile-keyboard-hide', this.keyboardHandler);
-        document.addEventListener('visibilitychange', this.foregroundHandler);
-        window.addEventListener('focus', this.refreshViews);
         this.themeObserver = new MutationObserver(() => {
             for (const view of this.views) view.setTheme(this.theme());
         });
@@ -184,11 +178,40 @@ export default class QingMoPlugin extends Plugin {
     theme() {
         return window.siyuan.config.appearance.mode === 1 ? 'dark' : 'light';
     }
+    confirmAction(messageKey, actionKey) {
+        if (this.confirmation || this.disposed) return Promise.resolve(false);
+        const previous = document.activeElement;
+        return new Promise(resolve => {
+            let accepted = false;
+            const dialog = new Dialog({
+                title: this.t(actionKey),
+                content:
+                    '<div class="b3-dialog__content"></div><div class="b3-dialog__action"><button type="button" class="b3-button b3-button--cancel"></button><button type="button" class="b3-button"></button></div>',
+                destroyCallback: () => {
+                    this.confirmation = null;
+                    if (previous?.isConnected) previous.focus({ preventScroll: true });
+                    resolve(accepted);
+                }
+            });
+            this.confirmation = dialog;
+            dialog.element.querySelector('.b3-dialog__content').textContent = this.t(messageKey);
+            const [cancel, action] = dialog.element.querySelectorAll('.b3-dialog__action button');
+            cancel.textContent = this.t('cancel');
+            cancel.onclick = () => dialog.destroy();
+            action.textContent = this.t(actionKey);
+            action.onclick = () => {
+                accepted = true;
+                dialog.destroy();
+            };
+            cancel.focus();
+        });
+    }
     mount(container, mode) {
         if (this.disposed) return null;
         const view = createView({
             container,
             audioService: this.audio,
+            confirmAction: (message, action) => this.confirmAction(message, action),
             request: this.request,
             insights: this.insights,
             todos: this.todos,
@@ -382,6 +405,7 @@ export default class QingMoPlugin extends Plugin {
     }
     onunload() {
         this.disposed = true;
+        this.confirmation?.destroy();
         this.insights?.cancel();
         this.audio?.dispose();
         this.close();
@@ -392,8 +416,6 @@ export default class QingMoPlugin extends Plugin {
             this.eventBus.off('sync-end', this.refreshViews);
             this.eventBus.off('mobile-keyboard-show', this.keyboardHandler);
             this.eventBus.off('mobile-keyboard-hide', this.keyboardHandler);
-            document.removeEventListener('visibilitychange', this.foregroundHandler);
-            window.removeEventListener('focus', this.refreshViews);
         }
     }
 }

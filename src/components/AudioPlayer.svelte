@@ -29,6 +29,7 @@
             meter.dispose();
         };
     });
+    let copyTimer;
     let player,
         visible = $state(false);
     $effect(() => {
@@ -72,6 +73,7 @@
         observer.observe(node);
         return () => {
             active = false;
+            clearTimeout(copyTimer);
             media.removeEventListener('loadedmetadata', metadata);
             observer?.disconnect();
             audioService.release(audio);
@@ -114,6 +116,8 @@
         try {
             await audio.ownerDocument.defaultView.navigator.clipboard.writeText(transcript);
             copied = true;
+            clearTimeout(copyTimer);
+            copyTimer = setTimeout(() => (copied = false), 2400);
             error = '';
         } catch {
             error = t('copyFailed');
@@ -182,7 +186,12 @@
                 oninput={seek}
             />
         </div>
-        <span class="qm-audio-time">{duration === null ? '—' : clock(playing || elapsed > 0 ? elapsed : duration)}</span
+        <span class="qm-audio-time"
+            >{duration === null
+                ? '—'
+                : playing || elapsed > 0
+                  ? `${clock(elapsed)} / ${clock(duration)}`
+                  : clock(duration)}</span
         >
         {#if transcript || pending}<Button
                 class="qm-audio-expand"
@@ -198,7 +207,7 @@
             data-phase={hint ? 'notice' : transcript ? 'ready' : 'empty'}
             aria-label={t('transcript')}
         >
-            {#if transcriptionError}<p class="qm-audio-hint" role="status">{transcriptionError}</p>{/if}
+            {#if transcriptionError}<p role="alert">{transcriptionError}</p>{/if}
             {#if hint}<p class="qm-audio-hint" role="status">{hint}</p>{/if}
             {#if transcript}<p>{transcript}</p>{/if}
             <div class="qm-transcript-actions">
@@ -211,9 +220,9 @@
                     >
                 {:else if !transcriptionConfigured && onsettings}<Button
                         class="qm-transcript-action"
-                        label={t('transcriptRetry')}
-                        icon="refresh"
-                        onclick={() => onsettings()}><span>{t('transcriptRetry')}</span></Button
+                        label={t('transcriptOpenSettings')}
+                        icon="settings"
+                        onclick={() => onsettings()}><span>{t('transcriptOpenSettings')}</span></Button
                     >{/if}
                 {#if transcript}<Button
                         class="qm-transcript-action"
@@ -241,7 +250,7 @@
         line-height: 16px;
     }
     .qm-audio-transcript {
-        padding: 0 12px 0;
+        padding: 0 12px 8px;
         font-size: 14px;
         line-height: 24px;
     }
@@ -258,10 +267,10 @@
     }
     .qm-transcript-actions :global(.qm-transcript-action) {
         display: inline-flex;
-        align-items: flex-start;
+        align-items: center;
         gap: 4px;
         min-height: 44px;
-        padding: 4px 0 0;
+        padding: 0;
         font-size: 12px;
         line-height: 16px;
         color: var(--qm-link);
@@ -269,7 +278,7 @@
     .qm-transcript-actions :global(.qm-transcript-action svg) {
         width: 14px;
         height: 14px;
-        margin-top: 1px;
+        flex-shrink: 0;
     }
     .qm-audio-block {
         min-width: 0;
@@ -289,8 +298,12 @@
         font-size: 12px;
         font-variant-numeric: tabular-nums;
     }
+    .qm-audio-player :global(button:not(.qm-audio-expand)) {
+        width: 44px;
+    }
     .qm-audio-player :global(button) {
         position: relative;
+        flex-shrink: 0;
         height: 34px;
         min-height: 34px;
     }
@@ -302,8 +315,9 @@
     .qm-audio-player audio {
         display: none;
     }
-    .qm-audio-player :global(button) {
-        flex-shrink: 0;
+    .qm-audio-transcript [role='alert'],
+    .qm-audio-status {
+        color: var(--qm-danger);
     }
     .qm-audio-hint {
         color: var(--qm-text-secondary);
@@ -322,13 +336,33 @@
         height: 24px;
         color: var(--qm-brand-bright);
     }
+    .qm-audio-waveform::before,
     .qm-audio-cursor {
         position: absolute;
         bottom: 2px;
         left: 0;
         height: 2px;
-        background: var(--qm-brand-bright);
+        border-radius: 2px;
         pointer-events: none;
+    }
+    .qm-audio-waveform::before {
+        content: '';
+        right: 0;
+        background: var(--qm-border-strong);
+    }
+    .qm-audio-cursor {
+        background: var(--qm-brand-ink);
+    }
+    .qm-audio-cursor::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        right: -5px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        transform: translateY(-50%);
+        background: var(--qm-brand-ink);
     }
     .qm-audio-waveform:focus-within {
         outline: 2px solid var(--qm-brand-bright);
@@ -337,7 +371,9 @@
     }
     .qm-audio-progress {
         position: absolute;
-        inset: 0;
+        top: 50%;
+        left: 0;
+        transform: translateY(-50%);
         opacity: 0;
         width: 100%;
         height: 44px;

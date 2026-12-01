@@ -30,6 +30,8 @@
         candidate = $state(-1),
         candidateLeft = $state(8),
         candidateTop = $state(8),
+        candidateHeight = $state(0),
+        candidateAbove = $state(false),
         tagName = '',
         dismissedTag = null,
         timer;
@@ -278,7 +280,12 @@
     export async function reference(memo) {
         flushDraft();
         const saved = drafts.load('new');
-        if (saved && (saved.text?.trim() || saved.images?.length) && !win.confirm(t('replaceDraftReference'))) return;
+        if (
+            saved &&
+            (saved.text?.trim() || saved.images?.length) &&
+            (!(await options.confirmAction('replaceDraftReference', 'continueReference')) || dead)
+        )
+            return;
         await compose();
         if (draftId !== 'new' || (!inline && !opened)) return;
         editor.load('');
@@ -450,9 +457,10 @@
             editingMemo &&
             editingMemo.tags.includes(COLLECT_TAG) &&
             !draftHasNativeTag(editor.value(), editingMemo.type) &&
-            !win.confirm(t('editRemovesTagConfirm'))
+            (!(await options.confirmAction('editRemovesTagConfirm', 'saveEdit')) || dead)
         )
             return;
+        const created = draftId === 'new';
         const hasPending = audioRows.some(x => x.pending);
         flushDraft();
         stopRequests();
@@ -486,7 +494,7 @@
         }
         if (initialMemo) {
             stale = true;
-            await onsaved(savedId, hasPending);
+            await onsaved(savedId, hasPending, created);
             return;
         }
         busy = false;
@@ -503,7 +511,7 @@
         syncAudio();
         resizeInput();
         if (inline) element.focus();
-        await onsaved(savedId, hasPending);
+        await onsaved(savedId, hasPending, created);
     }
     async function upload(e) {
         const files = [...e.currentTarget.files];
@@ -589,12 +597,29 @@
         const caret = token.range.getBoundingClientRect(),
             box = sheet.getBoundingClientRect();
         candidateLeft = Math.max(8, Math.min(caret.left - box.left, box.width - candidates.offsetWidth - 8));
-        const below = caret.bottom - box.top + sheet.scrollTop + 4;
-        candidateTop =
-            below + candidates.offsetHeight > sheet.scrollTop + box.height
-                ? Math.max(sheet.scrollTop + 8, caret.top - box.top + sheet.scrollTop - candidates.offsetHeight - 4)
-                : below;
+        const bounds = inline
+            ? (sheet.closest('.qm-stream, .qm-review, .qm-main') || sheet).getBoundingClientRect()
+            : box;
+        const below = Math.max(0, bounds.bottom - caret.bottom - 8),
+            above = Math.max(0, caret.top - bounds.top - 8);
+        candidateAbove = below < candidates.scrollHeight && above > below;
+        candidateHeight = candidateAbove ? above : below;
+        candidateTop = (candidateAbove ? caret.top - 4 : caret.bottom + 4) - box.top + sheet.scrollTop;
     }
+    $effect(() => {
+        const index = references.length ? referenceIndex : candidate;
+        if (index >= 0 && (references.length || tagOptions.length)) {
+            tick().then(() => {
+                const option = candidates?.children[index];
+                if (!option) return;
+                const top = option.offsetTop,
+                    bottom = top + option.offsetHeight;
+                if (top < candidates.scrollTop) candidates.scrollTop = top;
+                else if (bottom > candidates.scrollTop + candidates.clientHeight)
+                    candidates.scrollTop = bottom - candidates.clientHeight;
+            });
+        }
+    });
     function complete(name) {
         editor.completeTag(name);
         candidate = -1;
@@ -756,12 +781,13 @@
             if (inline && stale && !busy && !uploading && (!beforeCompose || beforeCompose())) loadDraft(editingMemo);
         }}
     />
-    {#if pendingUpload}<div role="alert">
+    {#if pendingUpload}<div class="qm-upload-error" role="alert">
             {t('audioUploadFailed')}<Button
+                class="qm-secondary"
                 label={t('retryUpload')}
                 disabled={uploading}
                 onclick={() => uploadRecording(pendingUpload)}
-            /><Button label={t('discardRecording')} onclick={() => (pendingUpload = null)} />
+            /><Button class="qm-secondary" label={t('discardRecording')} onclick={() => (pendingUpload = null)} />
         </div>{/if}
     <div class="qm-audio-drafts">
         {#each audioRows as segment (segment.key)}<div class="qm-audio-draft">
@@ -816,6 +842,8 @@
         aria-label={t(references.length ? 'referenceCandidates' : 'tags')}
         style:left={candidateLeft + 'px'}
         style:top={candidateTop + 'px'}
+        style:--qm-candidate-space={candidateHeight + 'px'}
+        style:transform={candidateAbove ? 'translateY(-100%)' : undefined}
     >
         {#each references as item, i}<button
                 type="button"
@@ -960,6 +988,13 @@
 </section>
 
 <style>
+    .qm-upload-error {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        color: var(--qm-danger);
+    }
     .qm-reference-option {
         display: flex;
         flex-direction: column;
@@ -1012,7 +1047,7 @@
         border: 1px solid var(--qm-border-strong);
         border-radius: 12px;
         background: var(--qm-surface);
-        box-shadow: 0 4px 16px var(--qm-fill);
+        box-shadow: 0 4px 16px var(--qm-glass-shadow);
     }
     :global(.qm-root[data-layout='mobile']) .qm-format-popover {
         display: grid;
@@ -1028,10 +1063,7 @@
         align-items: flex-start;
         flex-wrap: wrap;
         gap: 6px;
-        background: var(--qm-bg);
-        border-radius: 8px;
         margin: 6px 0;
-        padding: 8px;
     }
     .qm-audio-draft :global(.qm-audio-block) {
         flex: 1;
@@ -1102,6 +1134,10 @@
         display: none;
     }
     @container (max-width:340px) {
+        :global(.qm-root[data-layout='mobile']) .qm-format-popover {
+            left: 0;
+            right: auto;
+        }
         :global(.qm-root[data-layout='mobile']) :global(.qm-mobile-quick) {
             display: none;
         }

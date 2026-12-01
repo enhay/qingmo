@@ -1,5 +1,5 @@
 <script>
-    import { getContext, onMount } from 'svelte';
+    import { getContext, onMount, tick } from 'svelte';
     import { CONTEXT } from './context.js';
     import { DEFAULT_SETTINGS, normalizeRootPath } from '../core/data.js';
     import { transcribeWav, pcmToWav, audioErrorCode } from '../core/transcription.js';
@@ -12,6 +12,7 @@
     let tab = $state('general'),
         infoOpen = $state(false),
         infoRoot = $state(),
+        notebookSelect = $state(),
         infoPosition = $state({});
     function openInfo() {
         const main = infoRoot.closest('.qm-settings-main'),
@@ -69,6 +70,7 @@
         };
     });
     function switchTab(next) {
+        infoOpen = false;
         tab = next;
     }
     function tabKey(e) {
@@ -95,6 +97,9 @@
         else {
             if (!draft.notebook) {
                 tab = 'general';
+                await tick();
+                notebookSelect.focus();
+                notebookSelect.reportValidity();
                 return;
             }
             try {
@@ -162,7 +167,7 @@
         </aside>
         <header class="qm-settings-heading">
             <h2>{t(tab === 'general' ? 'settingsGeneral' : 'settingsTranscription')}</h2>
-            <Button label={t('closeDialog')} icon="close" onclick={onclose} />
+            <Button data-dialog-close label={t('closeDialog')} icon="close" onclick={onclose} />
         </header>{/if}
     <div class="qm-settings-main">
         <div class="qm-settings-content" onscroll={() => (infoOpen = false)}>
@@ -182,6 +187,7 @@
                     <div class="qm-settings-group">
                         <label class="qm-setting-row"
                             ><span>{t('notebook')}</span><select
+                                bind:this={notebookSelect}
                                 required={tab === 'general'}
                                 bind:value={draft.notebook}
                                 aria-label={t('notebook')}
@@ -254,7 +260,7 @@
                     <div class="qm-credential-test">
                         <Button
                             class="qm-test-credentials"
-                            label={t('testCredentials')}
+                            label={t(testing ? 'testingCredentials' : 'testCredentials')}
                             disabled={testing || !draft.tencentSecretId || !draft.tencentSecretKey}
                             onclick={test}
                         />
@@ -264,8 +270,8 @@
                             role="group"
                             aria-label={t('transcriptionInfo')}
                             onpointerenter={openInfo}
-                            onpointerleave={() => {
-                                if (!infoRoot.contains(infoRoot.ownerDocument.activeElement)) infoOpen = false;
+                            onfocusout={event => {
+                                if (event.relatedTarget && !infoRoot.contains(event.relatedTarget)) infoOpen = false;
                             }}
                         >
                             <Button
@@ -277,13 +283,17 @@
                                 aria-controls={uid + '-info'}
                                 aria-describedby={infoOpen ? uid + '-info' : undefined}
                                 onfocus={openInfo}
-                                onblur={() => (infoOpen = false)}
-                                onclick={openInfo}
                                 onkeydown={dismissInfo}
+                                onclick={openInfo}
                             />
+                            <!-- 允许键盘聚焦并滚动完整费用说明。 -->
+                            <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
                             <div
                                 id={uid + '-info'}
-                                role="tooltip"
+                                role="region"
+                                aria-label={t('transcriptionInfo')}
+                                tabindex="0"
+                                onkeydown={dismissInfo}
                                 class="qm-credential-info"
                                 style:left={infoPosition.left + 'px'}
                                 style:top={infoPosition.top === undefined ? 'auto' : infoPosition.top + 'px'}
@@ -417,6 +427,9 @@
         margin: 0;
         padding: 4px 16px;
     }
+    .qm-settings-group > * + * {
+        border-top: 1px solid var(--qm-border);
+    }
     .qm-setting-row > span {
         flex-shrink: 0;
     }
@@ -425,10 +438,10 @@
         width: 56%;
         min-width: 0;
         margin: 0;
-        background: transparent;
-        border-color: transparent;
-        text-align: right;
-        color: var(--qm-text-secondary);
+        background: var(--qm-bg);
+        border-color: var(--qm-border-strong);
+        text-align: left;
+        color: var(--qm-text);
     }
     .qm-settings .qm-setting-row input:focus,
     .qm-settings .qm-setting-row select:focus {
@@ -541,7 +554,7 @@
         border: 1px solid var(--qm-border-strong);
         border-radius: 10px;
         background: var(--qm-surface);
-        box-shadow: 0 4px 16px var(--qm-fill);
+        box-shadow: var(--qm-shadow-sheet);
     }
     .qm-credential-info[hidden] {
         display: none;
@@ -560,7 +573,7 @@
         color: var(--qm-danger);
     }
     .qm-credential-test p.qm-credential-ok {
-        color: var(--qm-brand);
+        color: var(--qm-brand-ink);
     }
     .qm-setting-note {
         font-size: 12px;
