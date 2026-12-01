@@ -1,5 +1,6 @@
 <script>
     import Button from './Button.svelte';
+    import Icon from './Icon.svelte';
     import { playbackMeter, spectrum } from '../spectrum.js';
     import { safeURL } from '../views/context.js';
     let {
@@ -48,7 +49,7 @@
         copied = false;
         error = '';
         async function loadWaveform() {
-            if (requested) return;
+            if (requested || !url) return;
             requested = true;
             try {
                 const result = await audioService.waveform(url);
@@ -61,13 +62,15 @@
         }
         const media = audio;
         function metadata() {
-            if (!Number.isFinite(media.duration) || media.duration <= 0) loadWaveform();
+            if (Number.isFinite(media.duration) && media.duration > 0) nativeDuration = media.duration;
+            else loadWaveform();
         }
         media.addEventListener('loadedmetadata', metadata);
         const observer = new node.ownerDocument.defaultView.IntersectionObserver(entries => {
             if (entries.some(entry => entry.isIntersecting)) {
                 visible = true;
                 observer.disconnect();
+                metadata();
             }
         });
         observer.observe(node);
@@ -195,7 +198,11 @@
                 class="qm-audio-expand"
                 label={t(expanded ? 'collapseTranscript' : 'expandTranscript')}
                 aria-expanded={expanded}
-                onclick={expand}><span>{t('audioMore')}</span></Button
+                onclick={expand}
+                ><span>{t(transcript ? 'moreActions' : 'audioMore')}</span>{#if transcript}<span
+                        class="qm-audio-chevron"
+                        aria-hidden="true"><Icon name="chevron" /></span
+                    >{/if}</Button
             >{/if}
         {#if failed}<span class="qm-audio-status" role="status">{t('audioPlaybackFailed')}</span>
         {/if}
@@ -246,6 +253,17 @@
         color: var(--qm-text-secondary);
         font-size: 12px;
         line-height: 16px;
+    }
+    .qm-audio-chevron {
+        display: inline-flex;
+        transform: rotate(90deg);
+    }
+    .qm-audio-chevron :global(svg) {
+        width: 16px;
+        height: 16px;
+    }
+    :global(.qm-audio-expand[aria-expanded='true']) .qm-audio-chevron {
+        transform: rotate(-90deg);
     }
     .qm-audio-transcript {
         padding: 0 12px 8px;

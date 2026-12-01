@@ -2371,8 +2371,11 @@
 .qm-root[data-layout='mobile'] .qm-card .qm-expand {
     margin-top: 4px;
 }
+.qm-root .qm-card > .qm-audio-block {
+    margin-inline: 6px;
+}
 .qm-root[data-layout='mobile'] .qm-card .qm-audio-block {
-    margin: 12px 0 0;
+    margin-block: 12px 0;
 }
 .qm-root[data-layout='mobile'] .qm-card .qm-expand + .qm-audio-block {
     margin-top: 4px;
